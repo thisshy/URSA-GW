@@ -1,0 +1,28 @@
+{
+  "package": "bajes",
+  "version": "1.3.0",
+  "license": "MIT",
+  "upstream": "https://github.com/matteobreschi/bajes",
+  "paper": "https://arxiv.org/abs/1908.11418",
+  "source_files": {
+    "bajes/obs/gw/approx/nrpm.py": "5b008a9c3f2c5d4a9ef608195a8d73f25f4903fdccb5302f25feea4d752a7d72",
+    "bajes/obs/gw/utils/nrfits.py": "14ed71520c037c972a847f3b845b8e0113d22a3c7f37a15c8ea1ed02e3e79393",
+    "bajes/__init__.py": "123ad7e31d37496e4883a84cbbd90423dd28ffdb5ff50329d70bbd6c133816a9",
+    "bajes-1.3.0.dist-info/licenses/LICENSE": "09ffa53459ae91506f3887b320ef6944d8a1f67275c0e628d134bcf4d56a64d0",
+    "bajes/obs/gw/utils/__init__.py": "dc0c4559740512fa250d129f3f0e59391b2f5c196c705a68ffedd7dd29cc9198"
+  },
+  "changes": [
+    "model.py: only package-relative imports redirected to the minimal vendor package",
+    "fits.py: retained only the three bns_postmerger fit functions",
+    "constants.py: copied numerical constants used by NRPM",
+    "utils.py: algebraically equivalent lambda_2_kappa implementation; no waveform fit modifications"
+  ],
+  "vendored_sha256": {
+    "utils.py": "01ba0702039aec3bd43d83145501c2eeb7a6cb15b2b959ac4ef2d7e5ffb92878",
+    "constants.py": "b74a87d2593548c82f1db412fdfa89c186da8aabb3a35a6246dc8ad5477cb107",
+    "fits.py": "bda6298d3ca6f19f3164847cc7eec51bd59e16c13cfe15ef7af7d476dab59753",
+    "__init__.py": "1823631d4eed054ddc8f7fde245688159e1f1e2f9c35ce8ca933eca52c2160a4",
+    "model.py": "00d5da2c4bbe122ad68b3adfda4fd7150107d0e571b8cdc180c2fbc749d11cea",
+    "LICENSE": "09ffa53459ae91506f3887b320ef6944d8a1f67275c0e628d134bcf4d56a64d0"
+  }
+}

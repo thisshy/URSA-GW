@@ -1,0 +1,73 @@
+{
+  "low_frequency": [
+    {
+      "source": "BBH",
+      "band": "LF",
+      "width": 1024,
+      "blocks": 6,
+      "fourier_features": 6,
+      "spin_fourier_features": 3,
+      "zero_tidal_feature": false,
+      "source_fref_hz": 5.0,
+      "fine_kind": "five_mode_factorized_PN_refinement_v1",
+      "fine_splines": 1024,
+      "fine_width": 256,
+      "fine_phase_inputs": true,
+      "fine_projection_precision": "float32",
+      "fine_experts": 4,
+      "fine_q_split": 2.334985206811206,
+      "fine_q_width": 0.23112037494541823,
+      "fine_e_split": 0.12,
+      "fine_e_width": 0.02,
+      "fine_deep_blocks": 6,
+      "fine_radial_inputs": true,
+      "fine_radial_layout": "radial_kpm1_32_F1p6_to_3p9_v1"
+    }
+  ],
+  "high_frequency": {
+    "source": "BBH",
+    "band": "HF",
+    "width": 1024,
+    "blocks": 6,
+    "fourier_features": 6,
+    "spin_fourier_features": 3,
+    "zero_tidal_feature": true,
+    "source_fref_hz": 5.0,
+    "physical_phase_inputs": true,
+    "physical_phase_feature_layout": "radial_carrier_tidal_zero_v1",
+    "physical_phase_feature_dim": 85,
+    "fine_kind": "five_mode_factorized_PN_refinement_v1",
+    "fine_splines": 1024,
+    "fine_width": 256,
+    "fine_phase_inputs": true,
+    "fine_projection_precision": "float32",
+    "fine_experts": 4,
+    "fine_q_split": 2.334985206811206,
+    "fine_q_width": 0.23112037494541823,
+    "fine_e_split": 0.12,
+    "fine_e_width": 0.02,
+    "fine_deep_blocks": 6,
+    "fine_radial_inputs": true,
+    "fine_radial_layout": "radial_kpm1_32_F1p6_to_3p9_v1"
+  },
+  "field": {
+    "kind": "signed_band_radial_Epair_conv_v1",
+    "source": "BBH",
+    "width": 512,
+    "blocks": 6,
+    "frequency_width": 256,
+    "frequency_blocks": 6,
+    "phase_aware": true,
+    "full_band": true,
+    "conv_dilations": [
+      1,
+      4,
+      16,
+      64,
+      256,
+      1024
+    ],
+    "hf_additive_floor": 0.02,
+    "e_pair_gain": 100.0
+  }
+}

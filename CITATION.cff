@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "Please cite this software when using URSA-GW in research."
+type: software
+title: "URSA-GW: Unified Residual Spectral Approximant for Gravitational Waves"
+authors:
+  - family-names: Sun
+    given-names: Mengfei
+repository-code: "https://github.com/thisshy/URSA-GW"
+license: GPL-3.0-or-later
+version: 2.3.1
+keywords:
+  - gravitational waves
+  - compact binaries
+  - neural networks
+  - waveform generation

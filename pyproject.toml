@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ursa-gw"
+version = "2.3.1"
+description = "Frequency-domain waveforms for compact binary coalescences"
+authors = [{name = "Mengfei Sun"}]
+license = {text = "GPL-3.0-or-later"}
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2.0,<3",
+    "scipy>=1.13,<2",
+    "torch>=2.6,<3",
+    "lalsuite>=7.26.1,<8",
+]
+
+[project.optional-dependencies]
+cuda = ["numba>=0.61", "triton>=3.2,<4"]
+
+[project.urls]
+Repository = "https://github.com/thisshy/URSA-GW"
+Issues = "https://github.com/thisshy/URSA-GW/issues"
+
+[tool.setuptools.packages.find]
+include = ["ursa_gw", "ursa_gw._nrpm"]
+
+[tool.setuptools.package-data]
+ursa_gw = ["config/*.json"]
+"ursa_gw._nrpm" = ["identity.json", "LICENSE"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["ursa_gw/_nrpm"]
