@@ -6,7 +6,7 @@ URSA-GW generates frequency-domain waveforms for binary black holes (BBH), binar
 
 Each source class has a separate set of weights. An analytic inspiral phase and amplitude describe the dominant chirp. A gated network predicts the residual spectra, including radial sidebands during inspiral and a separate correction near merger.
 
-This release contains the **2.3.1 inference code**. Waveform generation requires matching model weights and spectral bases, which are not included in this repository.
+The **URSA-GW inference code** requires matching model weights and spectral bases, which are not included in this repository.
 
 ## Installation
 
