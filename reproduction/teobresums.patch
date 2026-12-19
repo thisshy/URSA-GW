@@ -1,0 +1,137 @@
+--- a/C/src/TEOBResumS.c
++++ b/C/src/TEOBResumS.c
+@@ -1259,5 +1259,19 @@
+   
+     /* h+, hx */  
+-    if (use_spins == MODE_SPINS_GENERIC){
++    if (ursa_source_modes) {
++      if (use_spins == MODE_SPINS_GENERIC) {
++        ursa_alpha=malloc(size*sizeof(double));
++        ursa_beta=malloc(size*sizeof(double));
++        ursa_gamma=malloc(size*sizeof(double));
++        if (EOBPars->spin_flx != SPIN_FLX_EOB)
++          prolong_euler_angles(ursa_alpha,ursa_beta,ursa_gamma,dyn,dyn->spins,hlm);
++        else
++          prolong_euler_angles_TD(ursa_alpha,ursa_beta,ursa_gamma,dyn,dyn->spins,hlm);
++      }
++      for (int i=0;i<size;i++) {
++        (*hpc)->time[i]=hlm->time[i]*M;
++        (*hpc)->real[i]=0.; (*hpc)->imag[i]=0.;
++      }
++    } else if (use_spins == MODE_SPINS_GENERIC){
+       if (VERBOSE) PRSECTN("Twisting");
+       Waveform_lm_alloc (&hTlm, size, "hTlm",EOBPars->use_mode_lm_inertial,EOBPars->use_mode_lm_inertial_size); 
+@@ -1395,2 +1409,5 @@
+ }
+ 
++
++int ursa_source_modes=0;
++double *ursa_alpha=NULL,*ursa_beta=NULL,*ursa_gamma=NULL;
+--- a/C/src/TEOBResumSDynamics.c
++++ b/C/src/TEOBResumSDynamics.c
+@@ -2641,4 +2641,8 @@
+     }
+     if (dyn->y[EOB_EVOLVE_SPIN_Momg] < 0.){
++      /* This trial step has not reached the time/data stores below.  Exclude
++       * its unwritten endpoint, as for the other pre-store termination tests.
++       * Otherwise the final resize retains a zero/uninitialized time knot. */
++      iter--;
+       if (VERBOSE) printf("Stop: Momg < 0.\n");
+       break;
+--- a/C/src/TEOBResumS.h
++++ b/C/src/TEOBResumS.h
+@@ -1210,2 +1210,5 @@
+ void openmp_free();
+ #endif
++
++extern int ursa_source_modes;
++extern double *ursa_alpha,*ursa_beta,*ursa_gamma;
+--- a/C/src/TEOBResumSWaveform.c
++++ b/C/src/TEOBResumSWaveform.c
+@@ -10661,5 +10661,22 @@
+           eob_wav_ringdown_template(tm, a1[k], a2[k], a3[k], a4[k], b1[k], b2[k], b3[k], b4[k], sigma[0][k], sigma[1][k], psi);
+         }
+-	      hlm->phase[k][j] = psi[1] - Deltaphi[k];
++	      /* Preserve the pre-attachment EOB sample only when the real TD
++       * template is undefined before its matching time. Finite native
++       * outputs and all x>=0 template evaluations retain the original path. */
++      if (binary == BINARY_BHNS_TD && tm < 0. &&
++          (!isfinite(psi[0]) || !isfinite(psi[1]))) {
++        const double td_amp = a1[k]*tanh(a2[k]*tm + a3[k]) + a4[k];
++        const double td_amp_log_arg = (Apeak[k]/exp(1))/td_amp;
++        const double td_phase_log_arg =
++          (1. + b3[k]*exp(-b2[k]*tm) + b4[k]*exp(-2.*b2[k]*tm))/
++          (1. + b3[k] + b4[k]);
++        if (!isfinite(td_amp) ||
++            !isfinite(td_amp_log_arg) || !(td_amp_log_arg > 0.) ||
++            !isfinite(td_phase_log_arg) || !(td_phase_log_arg > 0.)) {
++          continue;
++        }
++      }
++
++      hlm->phase[k][j] = psi[1] - Deltaphi[k];
+ 	      hlm->ampli[k][j] = psi[0];
+ 	
+--- a/Python/TEOBResumSWrap.c
++++ b/Python/TEOBResumSWrap.c
+@@ -557,4 +557,13 @@
+   if(EOBPars->LambdaAl2 == 0. && EOBPars->LambdaBl2 > 1.) default_choice = BINARY_BHNS;
+   if(EOBPars->LambdaAl2 > 0. && EOBPars->LambdaBl2 == 0.) default_choice = BINARY_BHNS;
++  /* Retain source identity even at zero/small tidal parameters. */
++  if (PyDict_GetItemString(dict, "source_binary") != NULL) {
++    const char *source_binary = PyUnicode_AsUTF8(PyDict_GetItemString(dict, "source_binary"));
++    if (source_binary == NULL) return NULL;
++    if (STREQUAL(source_binary, "BBH")) default_choice = BINARY_BBH;
++    else if (STREQUAL(source_binary, "BNS")) default_choice = BINARY_BNS;
++    else if (STREQUAL(source_binary, "BHNS")) default_choice = BINARY_BHNS;
++    else { PyErr_SetString(PyExc_ValueError, "source_binary must be BBH, BNS, or BHNS"); return NULL; }
++  }
+   if(EOBPars->ecc !=0 || EOBPars->r_hyp !=0) model = MODEL_DALI; 
+ 
+@@ -651,4 +660,10 @@
+   }
+ 
++  ursa_source_modes=0;
++  if (PyDict_GetItemString(dict,"source_modes_only") != NULL)
++    ursa_source_modes=YESNO2INT(PyUnicode_AsUTF8(PyDict_GetItemString(dict,"source_modes_only")));
++  if (ursa_source_modes && EOBPars->domain != DOMAIN_TD) {
++    PyErr_SetString(PyExc_ValueError,"source_modes_only requires time domain");return NULL;
++  }
+   /* Run */
+   int status = EOBRun(&hpc,    &hfpc, 
+@@ -720,5 +735,5 @@
+ 
+     /*build hlm dictionary */
+-    if (EOBPars->use_spins ==  MODE_SPINS_ALIGNED){
++    if (EOBPars->use_spins == MODE_SPINS_ALIGNED || ursa_source_modes){
+       for(int k=0; k<KMAX; k++){
+         if(hmodes->kmask[k]){
+@@ -811,4 +826,16 @@
+       }
+     }
++    PyObject *rotationdict=PyDict_New();
++    if (ursa_source_modes && EOBPars->use_spins == MODE_SPINS_GENERIC) {
++      const char *names[3]={"alpha","beta","gamma"};
++      double *angles[3]={ursa_alpha,ursa_beta,ursa_gamma};
++      for (int k=0;k<3;k++) {
++        PyObject *arr=PyArray_SimpleNew(1,dims,NPY_DOUBLE);
++        memcpy(PyArray_DATA((PyArrayObject*)arr),angles[k],dims[0]*sizeof(double));
++        PyDict_SetItemString(rotationdict,names[k],arr);Py_DECREF(arr);
++        free(angles[k]);
++      }
++      ursa_alpha=ursa_beta=ursa_gamma=NULL;
++    }
+     /* build the final object */
+     PyObject *ret;
+@@ -816,9 +843,10 @@
+       ret = Py_BuildValue("OOO", pto, phpo, phco);
+     } else if (arg_out == 1){
+-      ret = Py_BuildValue("OOOOO", pto, phpo, phco, hlmdict, dyndict);
++      ret = ursa_source_modes ? Py_BuildValue("OOOOOO", pto, phpo, phco, hlmdict, dyndict, rotationdict) : Py_BuildValue("OOOOO", pto, phpo, phco, hlmdict, dyndict);
+     } else {
+       PyErr_SetString(PyExc_ValueError, "`arg_out` has to be equal to yes or no ");
+       ret = NULL;
+     }
++    Py_DECREF(rotationdict);
+     /* Free C memory */
+     Waveform_free (hpc);          

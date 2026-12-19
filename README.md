@@ -108,6 +108,10 @@ h_plus, h_cross = bns.predict(binary, inclination=0.7, luminosity_distance_mpc=1
 
 The extension aligns the spectra over 440–790 Hz and blends them over 750–1300 Hz. It enforces the calibration bounds on the masses and tidal parameters and returns the two polarizations.
 
+## Reproducing waveforms
+
+See the [reproduction scripts](reproduction/README.md) to regenerate TEOBResumS-Dalí reference waveforms, evaluate the face-on and joint polarization mismatches, and measure inference time.
+
 ## Tests and attribution
 
 Run `python -m unittest discover -s tests` to check the parameter domains, mode projection and mass scaling without model files.
