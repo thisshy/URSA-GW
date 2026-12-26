@@ -1,84 +1,146 @@
-# URSA-GW
+<p align="center">
+  <img src="docs/assets/ursa-gw.gif" width="100%" alt="URSA-GW. Time-domain strain near merger for a binary black hole, a binary neutron star and a neutron star–black hole system.">
+</p>
 
-**Unified Residual Spectral Approximant for Gravitational Waves**
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> &nbsp;·&nbsp;
+  <a href="#model-files"><strong>Model weights</strong></a> &nbsp;·&nbsp;
+  <a href="https://arxiv.org/abs/2611.04713"><strong>Paper</strong></a> &nbsp;·&nbsp;
+  <a href="reproduction/README.md"><strong>Reproduction</strong></a> &nbsp;·&nbsp;
+  <a href="CITATION.cff"><strong>Cite</strong></a>
+</p>
 
-URSA-GW generates frequency-domain waveforms for binary black holes (BBH), binary neutron stars (BNS) and neutron star–black hole binaries (NSBH). It reconstructs the five quadrupole modes and projects them onto the plus and cross polarizations for a chosen line of sight.
+**URSA-GW** generates the plus and cross polarizations of gravitational waves from eccentric, precessing compact binaries. It returns both frequency-domain spectra in **2.09–4.22 ms** per binary in our [NVIDIA A800 benchmark](https://arxiv.org/pdf/2611.04713#page=9).
 
-Each source class has a separate set of weights. An analytic inspiral phase and amplitude describe the dominant chirp. A gated network predicts the residual spectra, including radial sidebands during inspiral and a separate correction near merger.
+<sub>The animated curves show the plus polarization near merger in slow motion. Time is measured from the reference peak, and strain is normalized by the maximum absolute reference strain. The illustrations show the three source types.</sub>
 
-The **URSA-GW inference code** requires matching model weights and spectral bases, which are not included in this repository.
+## Quick start
 
-## Installation
-
-Use Python 3.10 or later. From the repository root, install the CPU package with
+Start with a fresh **Python 3.10+** environment. Install the CPU version with
 
 ```sh
+git clone https://github.com/thisshy/URSA-GW.git
+cd URSA-GW
 python -m pip install .
 ```
 
-For CUDA inference on Linux, install a CUDA build of PyTorch appropriate for the GPU, then run
+For [CUDA inference](#cuda-inference) on Linux, install a CUDA build of PyTorch first, then replace the last command with `python -m pip install ".[cuda]"`.
+
+### Model files
+
+Choose one archive from [Zenodo](https://doi.org/10.5281/zenodo.25116543). Each ZIP contains the matching v2.3.1 model, spectral bases and any required calibration files.
+
+| Source | Download | Model directory | A800 time¹ |
+| :--- | :--- | :--- | ---: |
+| Binary black hole | [BBH · 3.55 GB](https://zenodo.org/records/25116543/files/URSA-GW-v2.3.1-BBH.zip?download=1) | `models/BBH` | 2.71 ms |
+| Binary neutron star | [BNS · 7.45 GB](https://zenodo.org/records/25116543/files/URSA-GW-v2.3.1-BNS.zip?download=1) | `models/BNS` | 4.22 ms |
+| Neutron star–black hole | [NSBH · 7.84 GB](https://zenodo.org/records/25116543/files/URSA-GW-v2.3.1-NSBH.zip?download=1) | `models/NSBH` | 2.09 ms |
+
+<sub>¹ Time to generate both polarizations for one binary with the model loaded. The BNS timing includes the NRPM postmerger extension. See <a href="https://arxiv.org/pdf/2611.04713#page=10">Table 4</a> for batch measurements.</sub>
+
+For the [BBH example](examples/generate_waveform.py), place the BBH archive in the repository root and run
 
 ```sh
-python -m pip install ".[cuda]"
+python -m zipfile -e URSA-GW-v2.3.1-BBH.zip .
+python examples/generate_waveform.py models/BBH
 ```
 
-The accelerated implementation uses Triton kernels and CUDA graphs. The tested configuration uses Python 3.12, PyTorch 2.6, Triton 3.2, CUDA 12.4 and an NVIDIA A800.
+Open `waveform.npz` with NumPy. It contains the 8,192 positive frequencies in `frequency_hz` and the two complex strain spectra in `h_plus` and `h_cross`.
 
-## Model files
+<details>
+<summary><strong>Verify the download and directory layout</strong></summary>
 
-Pass the directory for one source class to `WaveformGenerator`. Each source uses the same directory layout, shown here for BBH.
+Compare the archive against [SHA256SUMS.txt](https://zenodo.org/records/25116543/files/SHA256SUMS.txt?download=1) before extracting. Pass the directory containing `model.pt` to `WaveformGenerator`.
 
 ```text
 models/BBH/
-  model.pt
-  basis/
-    manifest.json
-    frequency_hz.npy
-    coefficient_mean.npy
-    coefficient_std.npy
-    mode_-2.npz
-    mode_-1.npz
-    mode_+0.npz
-    mode_+1.npz
-    mode_+2.npz
+├── model.pt
+└── basis/
+    ├── manifest.json
+    ├── frequency_hz.npy
+    ├── coefficient_mean.npy
+    ├── coefficient_std.npy
+    ├── mode_-2.npz
+    ├── mode_-1.npz
+    ├── mode_+0.npz
+    ├── mode_+1.npz
+    └── mode_+2.npz
 ```
 
-| Additional file | Required for |
-| --- | --- |
-| `models/NSBH/activation_factors.pt` | NSBH on CUDA |
-| `models/BNS/postmerger.npz` | BNS with the postmerger extension on CUDA |
+The other archives follow the same layout. Keep `models/NSBH/activation_factors.pt` for CUDA inference and `models/BNS/postmerger.npz` for the optional BNS extension.
 
-The weights, basis and any calibration files must correspond to the same source and model version.
+</details>
 
 ## Generate a waveform
 
+To generate a signal like the first one in the animation, use the rounded parameters of the 36.66 + 23.34 solar mass binary in [Table 3](https://arxiv.org/pdf/2611.04713#page=9).
+
 ```python
+from math import pi
 from ursa_gw import WaveformGenerator
 
 model = WaveformGenerator("models/BBH")
-binary = [2.0, 0.1, 0.1, 0.05, 0.2, -0.05, 0.13, -0.02, 60.0, 0.0, 0.0]
+binary = [
+    36.66 / 23.34, 0.105,     # mass ratio and eccentricity
+    0.178, -0.014, 0.548,     # spin of the heavier black hole
+    -0.085, 0.089, 0.387,     # spin of the lighter black hole
+    60.0, 0.0, 0.0,           # total mass and two tidal deformabilities
+]
 h_plus, h_cross = model.predict(
-    binary, inclination=0.7, azimuth=0.15, polarization=0.3,
+    binary, inclination=pi / 3, azimuth=0.7, polarization=0.2,
     luminosity_distance_mpc=100.0,
 )
 frequency_hz = model.frequency_hz
 ```
 
-The input order is `q, e, s1x, s1y, s1z, s2x, s2y, s2z, mass_msun, lambda1, lambda2`. Here `q = m1/m2 ≥ 1` and `mass_msun = m1 + m2` is the detector-frame total mass in solar masses. The spin components and tidal deformabilities are dimensionless. Specify the eccentricity and spin directions at the lower frequency of the model grid. Angles are in radians.
+The model returns complex spectra in seconds on a **nonuniform** frequency grid. The convention is `h = h_plus - i h_cross`. Use `frequency_hz` when plotting or integrating the signal.
 
-| Source | Mass domain in solar masses | Spin magnitudes | Frequency grid | Positive frequencies |
-| --- | --- | --- | --- | --- |
-| BBH | Total mass 60, 1 ≤ q ≤ 6 | Both ≤ 0.6 | 5–1024 Hz | 8,192 |
-| BNS | 1 ≤ m2 ≤ m1 ≤ 2, q ≤ 1.5 | Both ≤ 0.2 | 70–8192 Hz | 16,384 |
-| NSBH | m1 ≥ 2.5, 1 ≤ m2 ≤ 2, q ≤ 5 | Black hole ≤ 0.6, neutron star ≤ 0.2 | 70–8192 Hz | 8,192 |
+![Plus-polarization spectra for BBH, BNS and NSBH at 100 Mpc. The colored URSA-GW curves track the white TEOBResumS-Dalí curves.](docs/assets/spectra.png)
 
-All three classes allow eccentricities from 0 to 0.2. Set the tidal deformability of each black hole to zero. Each neutron star accepts a tidal deformability from 0 to 1,000. For NSBH, object 1 is the black hole.
+The colored curves show the plus-polarization spectra for the three binaries in the animation at 100 Mpc. Each panel extends to the system’s reference merger frequency. [Figure 6](https://arxiv.org/pdf/2611.04713#page=9) compares the signals in both time and frequency.
 
-The output consists of complex strain spectra in seconds on a nonuniform positive-frequency grid. The convention is `h = h_plus - i h_cross`. For a batch of shape `(N, 11)`, call `model.predict_batch` with the same viewing angles and either one distance or one per row. It returns an array of shape `(N, 2, F)` in input order.
+<details>
+<summary><strong>Plot the spectrum in Python</strong></summary>
 
-### Modes and BBH mass scaling
+With Matplotlib installed, continue from the example above.
 
-`model.modes(binary)` returns normalized modes in order `m = -2, -1, 0, 1, 2` on `model.signed_frequency_hz`. Use the 60 solar mass BBH input for other target masses, then rescale its modes and frequency grid together.
+```python
+import matplotlib.pyplot as plt
+import numpy as np
+
+fig, ax = plt.subplots()
+ax.loglog(frequency_hz, np.abs(h_plus), label="Plus")
+ax.loglog(frequency_hz, np.abs(h_cross), label="Cross")
+ax.set(xlabel="Frequency (Hz)", ylabel="Spectral amplitude (1/Hz)")
+ax.legend()
+plt.show()
+```
+
+</details>
+
+## Parameter ranges
+
+Supply the [11 intrinsic parameters](ursa_gw/parameters.py) in this order.
+
+```text
+q, e, s1x, s1y, s1z, s2x, s2y, s2z, mass_msun, lambda1, lambda2
+```
+
+Masses are in detector-frame solar masses. The mass ratio is q = m₁/m₂ ≥ 1 and `mass_msun` is m₁ + m₂. Give spin components and eccentricity at the lower edge of the frequency band. All angles are in radians.
+
+| Source | Masses and mass ratio | Spin magnitudes | Frequency band | Positive frequencies |
+| :--- | :--- | :--- | ---: | ---: |
+| **BBH** | m₁ + m₂ = 60, q ≤ 6 | Both ≤ 0.6 | 5–1,024 Hz | 8,192 |
+| **BNS** | 1 ≤ m₂ ≤ m₁ ≤ 2, q ≤ 1.5 | Both ≤ 0.2 | 70–8,192 Hz | 16,384 |
+| **NSBH** | m₁ ≥ 2.5, 1 ≤ m₂ ≤ 2, q ≤ 5 | BH ≤ 0.6, NS ≤ 0.2 | 70–8,192 Hz | 8,192 |
+
+All classes support **0 ≤ e ≤ 0.2**. The dimensionless tidal deformability is zero for a black hole and ranges from 0 to 1,000 for a neutron star. In NSBH binaries, object 1 is the black hole.
+
+## Modes and BBH mass scaling
+
+URSA-GW stands for *Unified Residual Spectral Approximant for Gravitational Waves*. Each binary class has its own weights. An analytic inspiral baseline supplies the leading phase and amplitude. A gated network learns the residual spectra, with radial sidebands during inspiral and a separate correction near merger.
+
+`model.modes(binary)` returns five normalized quadrupole modes in order m = −2, −1, 0, 1, 2 on `model.signed_frequency_hz`. For a different BBH mass, reuse the 60-solar-mass modes and rescale both the strain and frequency grid.
 
 ```python
 from ursa_gw import scale_bbh_modes
@@ -92,28 +154,47 @@ frequency_hz = waveform.positive_frequency_hz
 h_plus, h_cross = waveform.plus, waveform.cross
 ```
 
-For detector-frame mass M in solar masses, the BBH reference frequency is 5 × 60/M Hz. The eccentricity and spins refer to this scaled frequency.
+For detector-frame total mass M in solar masses, the reference frequency is 5 × 60/M Hz. Specify the eccentricity and spins at this scaled frequency.
 
-### CUDA inference
+## CUDA inference
 
-Set `device="cuda"` for single-waveform inference. For batches, set `batch_size=32` for BBH or `batch_size=48` for BNS and NSBH. Reuse the generator across calls so that each parameter region can reuse its CUDA graph.
+Set `device="cuda"` for single waveforms. For batches, use `batch_size=32` for BBH or `batch_size=48` for BNS and NSBH. Here we vary only the eccentricity of the [BBH example](#generate-a-waveform).
 
-The BNS model covers the signal through merger. To include the NRPM remnant signal for calibrated, nonspinning systems, use
+```python
+import numpy as np
+
+gpu = WaveformGenerator("models/BBH", device="cuda", batch_size=32)
+binaries = np.tile(binary, (3, 1))
+binaries[:, 1] = [0.0, 0.1, 0.2]
+spectra = gpu.predict_batch(binaries, inclination=0.7, luminosity_distance_mpc=100.0)
+```
+
+For `(N, 11)` inputs, `predict_batch` returns `(N, 2, F)` in input order. The rows share the viewing angles. Supply one distance for the batch or one distance per binary.
+
+Keep the generator loaded across calls to reuse CUDA graphs. We benchmarked the Triton kernels with Python 3.12, PyTorch 2.6, Triton 3.2, CUDA 12.4 and an NVIDIA A800.
+
+### BNS postmerger signal
+
+The default BNS model ends at merger. For nonspinning binaries in the calibration range, enable the NRPM extension on CUDA.
 
 ```python
 bns = WaveformGenerator("models/BNS", device="cuda", postmerger=True)
-binary = [1.0, 0.03, 0, 0, 0, 0, 0, 0, 2.7, 500, 500]
-h_plus, h_cross = bns.predict(binary, inclination=0.7, luminosity_distance_mpc=100)
+binary_bns = [1.0, 0.03, 0, 0, 0, 0, 0, 0, 2.7, 500, 500]
+h_plus, h_cross = bns.predict(binary_bns, inclination=0.7, luminosity_distance_mpc=100)
 ```
 
-The extension aligns the spectra over 440–790 Hz and blends them over 750–1300 Hz. It enforces the calibration bounds on the masses and tidal parameters and returns the two polarizations.
+The extension checks the calibration bounds, aligns the spectra over 440–790 Hz and blends them over 750–1,300 Hz.
 
 ## Reproducing waveforms
 
-See the [reproduction scripts](reproduction/README.md) to regenerate TEOBResumS-Dalí reference waveforms, evaluate the face-on and joint polarization mismatches, and measure inference time.
+The [reproduction guide](reproduction/README.md) covers building the TEOBResumS-Dalí reference model, generating reference spectra, measuring face-on and joint polarization mismatches, and timing inference.
 
-## Tests and attribution
+### Tests and attribution
 
-Run `python -m unittest discover -s tests` to check the parameter domains, mode projection and mass scaling without model files.
+The unit tests check the parameter domains, mode projection and mass scaling without downloading any weights.
 
-Please cite URSA-GW using [CITATION.cff](CITATION.cff). The source code is licensed under [GPL-3.0-or-later](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for the waveform libraries and the NRPM implementation.
+```sh
+python -m unittest discover -s tests
+```
+
+Please cite the [paper](https://arxiv.org/abs/2611.04713) and [software](CITATION.cff) when using URSA-GW. The [source code](LICENSE) is licensed under GPL-3.0-or-later and the [weights and spectral bases](https://doi.org/10.5281/zenodo.25116543) under CC BY 4.0. See [third-party notices](THIRD_PARTY_NOTICES.md) for the waveform libraries and NRPM implementation.
