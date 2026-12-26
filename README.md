@@ -1,8 +1,9 @@
 <p align="center">
-  <img src="docs/assets/ursa-gw.gif" width="100%" alt="URSA-GW. Time-domain strain near merger for a binary black hole, a binary neutron star and a neutron star–black hole system.">
+  <a href="https://thisshy.github.io/URSA-GW/"><img src="docs/assets/explorer.png" width="100%" alt="URSA-GW. Open the interactive waveform explorer. Plus and cross polarizations of a 48 + 12 solar mass binary black hole with eccentricity and spin precession."></a>
 </p>
 
 <p align="center">
+  <a href="https://thisshy.github.io/URSA-GW/"><strong>Interactive demo ↗</strong></a> &nbsp;·&nbsp;
   <a href="#quick-start"><strong>Quick start</strong></a> &nbsp;·&nbsp;
   <a href="#precession-eccentricity-and-tides"><strong>Waveforms</strong></a> &nbsp;·&nbsp;
   <a href="#model-files"><strong>Weights</strong></a> &nbsp;·&nbsp;
@@ -13,7 +14,7 @@
 
 **URSA-GW** generates the plus and cross polarizations of gravitational waves from eccentric, precessing compact binaries. It returns both frequency-domain spectra in **2.09–4.22 ms** per binary in our [NVIDIA A800 benchmark](https://arxiv.org/pdf/2611.04713#page=9).
 
-<sub>The curves show the plus polarization near merger in slow motion. Each signal uses the peak time and maximum absolute strain of its reference waveform. The binary illustrations are schematic.</sub>
+[Open the waveform explorer](https://thisshy.github.io/URSA-GW/) to see how eccentricity and spin precession shape both polarizations. Switch to a [binary neutron star](https://thisshy.github.io/URSA-GW/#bns) or a [neutron star–black hole binary](https://thisshy.github.io/URSA-GW/#nsbh) to explore tidal effects.
 
 ## Quick start
 
@@ -74,14 +75,26 @@ The other archives follow the same layout. Keep `models/NSBH/activation_factors.
 
 ## Precession, eccentricity and tides
 
-The animation cycles through precession alone, eccentricity alone, both together, and finally both with tidal effects. The dashed curves keep a circular orbit, aligned spins and zero tidal deformability throughout.
+The [explorer](https://thisshy.github.io/URSA-GW/) opens with a 48 + 12 M☉ binary black hole, eccentricity **0.19** at 5 Hz and effective precession spin **χₚ ≈ 0.57**. Pause during inspiral, turn on **Circular baseline** and toggle each effect. The dashed curves keep the masses, axial spins and viewing angles fixed while setting eccentricity, in-plane spins and tidal deformabilities to zero.
+
+| Open a system | Masses (M☉) | Eccentricity | Tidal deformabilities (Λ₁, Λ₂) |
+| :--- | ---: | ---: | ---: |
+| [BBH](https://thisshy.github.io/URSA-GW/#bbh) | 48 + 12 | 0.19 at 5 Hz | 0, 0 |
+| [BNS](https://thisshy.github.io/URSA-GW/#bns) | 1.495 + 1.30 | 0.19 at 70 Hz | 310, 690 |
+| [NSBH](https://thisshy.github.io/URSA-GW/#nsbh) | 4.9 + 1.4 | 0.18 at 70 Hz | 0, 650 |
+
+Each switch combination loads a precomputed URSA-GW v2.3.1 prediction at 100 Mpc. The two time windows show inspiral and merger separately. Each polarization has a fixed scale within its window. The orbit is schematic. For offline use, download [`docs/index.html`](docs/index.html) and open it in a browser.
+
+<details>
+<summary><strong>Compare the three examples from the paper near merger</strong></summary>
+
+The animation cycles through precession alone, eccentricity alone, both together, and finally both with tidal effects.
 
 ![URSA-GW plus and cross polarizations for BBH, BNS and NSBH. Solid curves show the selected effects over a dashed circular baseline.](docs/assets/effects.gif)
 
 Watch the **BNS** row as tides switch on. The earlier cycles shift relative to the dashed curve. The **NSBH** model includes tides on the neutron star only, and the **BBH** signal stays unchanged.
 
-<details>
-<summary><strong>How the curves were generated and aligned</strong></summary>
+**How the curves were generated and aligned**
 
 Each row uses the masses, line of sight and spin components along the orbital axis of one example in [Table 3](https://arxiv.org/pdf/2611.04713#page=9). The solid and dashed curves are URSA-GW predictions at 100 Mpc. Turning off an effect sets the corresponding inputs to zero.
 
@@ -95,11 +108,9 @@ The comparison uses the standard BNS model through merger. For each waveform, ti
 
 </details>
 
-[Explore the interactive binary orbits](https://thisshy.github.io/academic-homepage-smf/#research) to toggle each effect yourself. The interactive page uses a simplified teaching model.
-
 ## Generate a waveform
 
-To generate a signal like the first one in the animation, use the rounded parameters of the 36.66 + 23.34 solar mass binary in [Table 3](https://arxiv.org/pdf/2611.04713#page=9).
+This example uses rounded parameters for the 36.66 + 23.34 solar mass binary in [Table 3](https://arxiv.org/pdf/2611.04713#page=9).
 
 ```python
 from math import pi
@@ -123,7 +134,16 @@ The model returns complex spectra in seconds on a **nonuniform** frequency grid.
 
 ![Plus-polarization spectra for BBH, BNS and NSBH at 100 Mpc. The colored URSA-GW curves track the white TEOBResumS-Dalí curves.](docs/assets/spectra.png)
 
-The colored curves show the plus-polarization spectra for the three binaries in the animation at 100 Mpc. Each panel extends to the system’s reference merger frequency. [Figure 6](https://arxiv.org/pdf/2611.04713#page=9) compares the signals in both time and frequency.
+The colored curves show the plus-polarization spectra for the three binaries in Table 3 at 100 Mpc. Each panel extends to the system’s reference merger frequency. [Figure 6](https://arxiv.org/pdf/2611.04713#page=9) compares the signals in both time and frequency.
+
+<details>
+<summary><strong>View the time-domain signals near merger</strong></summary>
+
+![Plus polarization near merger for the BBH, BNS and NSBH examples in Table 3.](docs/assets/ursa-gw.gif)
+
+The curves show the plus polarization in slow motion. Each signal uses the peak time and maximum absolute strain of its reference waveform. The binary illustrations are schematic.
+
+</details>
 
 <details>
 <summary><strong>Plot the spectrum in Python</strong></summary>
