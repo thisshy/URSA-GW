@@ -4,7 +4,8 @@
 
 <p align="center">
   <a href="#quick-start"><strong>Quick start</strong></a> &nbsp;·&nbsp;
-  <a href="#model-files"><strong>Model weights</strong></a> &nbsp;·&nbsp;
+  <a href="#precession-eccentricity-and-tides"><strong>Waveforms</strong></a> &nbsp;·&nbsp;
+  <a href="#model-files"><strong>Weights</strong></a> &nbsp;·&nbsp;
   <a href="https://arxiv.org/abs/2611.04713"><strong>Paper</strong></a> &nbsp;·&nbsp;
   <a href="reproduction/README.md"><strong>Reproduction</strong></a> &nbsp;·&nbsp;
   <a href="CITATION.cff"><strong>Cite</strong></a>
@@ -12,7 +13,7 @@
 
 **URSA-GW** generates the plus and cross polarizations of gravitational waves from eccentric, precessing compact binaries. It returns both frequency-domain spectra in **2.09–4.22 ms** per binary in our [NVIDIA A800 benchmark](https://arxiv.org/pdf/2611.04713#page=9).
 
-<sub>The animated curves show the plus polarization near merger in slow motion. Time is measured from the reference peak, and strain is normalized by the maximum absolute reference strain. The illustrations show the three source types.</sub>
+<sub>The curves show the plus polarization near merger in slow motion. Each signal uses the peak time and maximum absolute strain of its reference waveform. The binary illustrations are schematic.</sub>
 
 ## Quick start
 
@@ -70,6 +71,31 @@ models/BBH/
 The other archives follow the same layout. Keep `models/NSBH/activation_factors.pt` for CUDA inference and `models/BNS/postmerger.npz` for the optional BNS extension.
 
 </details>
+
+## Precession, eccentricity and tides
+
+The animation cycles through precession alone, eccentricity alone, both together, and finally both with tidal effects. The dashed curves keep a circular orbit, aligned spins and zero tidal deformability throughout.
+
+![URSA-GW plus and cross polarizations for BBH, BNS and NSBH. Solid curves show the selected effects over a dashed circular baseline.](docs/assets/effects.gif)
+
+Watch the **BNS** row as tides switch on. The earlier cycles shift relative to the dashed curve. The **NSBH** model includes tides on the neutron star only, and the **BBH** signal stays unchanged.
+
+<details>
+<summary><strong>How the curves were generated and aligned</strong></summary>
+
+Each row uses the masses, line of sight and spin components along the orbital axis of one example in [Table 3](https://arxiv.org/pdf/2611.04713#page=9). The solid and dashed curves are URSA-GW predictions at 100 Mpc. Turning off an effect sets the corresponding inputs to zero.
+
+| Effect | Inputs that change |
+| :--- | :--- |
+| Spin precession | Spin components in the orbital plane |
+| Eccentricity | Orbital eccentricity at 5 Hz for BBH or 70 Hz for BNS and NSBH |
+| Tides | Tidal deformability of each neutron star |
+
+The comparison uses the standard BNS model through merger. For each waveform, time zero is the peak of the combined polarization envelope. We set the phase of the analytic plus signal to zero there and apply the same phase rotation to the cross signal. Both polarizations and all variants in each row share one amplitude scale. The time windows differ between rows.
+
+</details>
+
+[Explore the interactive binary orbits](https://thisshy.github.io/academic-homepage-smf/#research) to toggle each effect yourself. The interactive page uses a simplified teaching model.
 
 ## Generate a waveform
 
