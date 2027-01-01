@@ -19,6 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 cuda = ["numba>=0.61", "triton>=3.2,<4"]
+web = ["aiohttp>=3.13.5,<4"]
 
 [project.urls]
 Repository = "https://github.com/thisshy/URSA-GW"

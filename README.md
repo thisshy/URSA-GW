@@ -1,9 +1,10 @@
 <p align="center">
-  <a href="https://thisshy.github.io/URSA-GW/"><img src="docs/assets/explorer.png" width="100%" alt="URSA-GW. Open the interactive waveform explorer. Plus and cross polarizations of a 48 + 12 solar mass binary black hole with eccentricity and spin precession."></a>
+  <a href="https://thisshy.github.io/URSA-GW/generate/"><img src="docs/assets/explorer.png" width="100%" alt="URSA-GW. Generate a waveform in the live Waveform Lab. Plus and cross polarizations of a 48 + 12 solar mass binary black hole with eccentricity and spin precession."></a>
 </p>
 
 <p align="center">
-  <a href="https://thisshy.github.io/URSA-GW/"><strong>Interactive demo ↗</strong></a> &nbsp;·&nbsp;
+  <a href="https://thisshy.github.io/URSA-GW/generate/"><strong>Generate a waveform ↗</strong></a> &nbsp;·&nbsp;
+  <a href="https://thisshy.github.io/URSA-GW/"><strong>Explorer</strong></a> &nbsp;·&nbsp;
   <a href="#quick-start"><strong>Quick start</strong></a> &nbsp;·&nbsp;
   <a href="#precession-eccentricity-and-tides"><strong>Waveforms</strong></a> &nbsp;·&nbsp;
   <a href="#model-files"><strong>Weights</strong></a> &nbsp;·&nbsp;
@@ -14,7 +15,9 @@
 
 **URSA-GW** generates the plus and cross polarizations of gravitational waves from eccentric, precessing compact binaries. It returns both frequency-domain spectra in **2.09–4.22 ms** per binary in our [NVIDIA A800 benchmark](https://arxiv.org/pdf/2611.04713#page=9).
 
-[Open the waveform explorer](https://thisshy.github.io/URSA-GW/) to see how eccentricity and spin precession shape both polarizations. Switch to a [binary neutron star](https://thisshy.github.io/URSA-GW/#bns) or a [neutron star–black hole binary](https://thisshy.github.io/URSA-GW/#nsbh) to explore tidal effects.
+**[Waveform Lab](https://thisshy.github.io/URSA-GW/generate/)** runs live inference for [BBH](https://thisshy.github.io/URSA-GW/generate/#bbh), [BNS](https://thisshy.github.io/URSA-GW/generate/#bns) and [NSBH](https://thisshy.github.io/URSA-GW/generate/#nsbh). Enter your parameters, generate both polarizations and download the native spectra as an NPZ file. To compare two signals, select **Compare**, change one parameter and generate again.
+
+The shared GPU service is rate limited and may take a minute to warm up. The [waveform explorer](https://thisshy.github.io/URSA-GW/) offers precomputed examples for instant playback, including offline use.
 
 ## Quick start
 
