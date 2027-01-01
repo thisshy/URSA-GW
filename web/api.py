@@ -51,7 +51,10 @@ async def send(packet):
         writer.write(packet)
         await writer.drain()
         (n,) = LENGTH.unpack(await reader.readexactly(LENGTH.size))
-        if not 1 <= n <= 1024 * 1024:
+        # Bounded separately from the 4 KiB input. An NPZ includes three
+        # unquantized float64 time series of up to ~1.09 million samples.
+        download = bool(packet[1] & 2)
+        if not 1 <= n <= (28 if download else 6) * 1024 * 1024:
             raise OSError("worker length")
         return await reader.readexactly(n)
     finally:

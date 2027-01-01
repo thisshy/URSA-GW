@@ -1,5 +1,6 @@
 """Time-domain display from the model's native complex spectra."""
 
+import base64
 import io
 import json
 import time
@@ -10,6 +11,47 @@ from scipy.fft import ifft, rfftfreq
 from scipy.interpolate import CubicSpline
 
 from ursa_gw.post_newtonian import MTSUN, reference_torch
+
+
+def active_span(envelope, peak, fs, tau, source, pm):
+    """Estimate the in-band onset without displaying the periodic FFT buffer."""
+    f0 = 5 if source == "BBH" else 70
+    block = round(fs / (2 * f0))
+    # Use the power in half-cycle blocks, well away from the final peak.
+    # A sustained crossing avoids isolated side lobes of the band-limited signal.
+    steps = min(round(1.55 * tau * fs), len(envelope) // 2) // block
+    delay = np.arange(steps * block, 0, -1)
+    power = np.take(envelope, peak - delay, mode="wrap").reshape(steps, block).mean(axis=1)
+    lookback = delay[::block] / fs
+    level = np.median(power[(lookback > 0.27 * tau) & (lookback < 0.61 * tau)])
+    floor = np.median(power[: max(1, steps // 10)])
+    above = power > max(0.015 * level, 12 * floor)
+    onset = np.flatnonzero(above[:-1] & above[1:])
+    before = (steps - max(0, int(onset[0]) - 2)) * block if onset.size else steps * block
+    if source == "BNS":
+        # The standard BNS prediction terminates at merger. NRPM adds 0.5 s.
+        after = fs // 2 if pm else 0
+    else:
+        # Include the ringdown and a short quiet margin at the reference mass.
+        after = round(fs * (0.12 if source == "BBH" else 0.018))
+    return before, after
+
+
+def pack_trace(t, wave):
+    """Keep every time sample. Second differences make 16-bit plots gzip-friendly."""
+    scales = np.max(np.abs(wave), axis=1)
+    safe = np.where(scales > 0, scales, 1.0)
+    quantized = np.rint(wave / safe[:, None] * 32767).astype("<i2")
+    # Compute modulo 2^16, including the first two initial conditions.
+    for _ in range(2):
+        quantized[:, 1:] = np.diff(quantized, axis=1)
+    return {
+        "t0": float(t[0]),
+        "t1": float(t[-1]),
+        "count": len(t),
+        "scale": scales.tolist(),
+        "delta2_i16le": base64.b64encode(quantized.tobytes()).decode("ascii"),
+    }
 
 
 def windows(source, pm, v, params, freq, spectra):
@@ -32,7 +74,8 @@ def windows(source, pm, v, params, freq, spectra):
     h[:, lo:hi] = residual(u) * carrier(u)
     h = ifft(h, axis=1, overwrite_x=True, workers=2)
     h *= 2 * fs / scale
-    peak = int(np.argmax(np.abs(h[0]) ** 2 + np.abs(h[1]) ** 2))
+    envelope = np.abs(h[0]) ** 2 + np.abs(h[1]) ** 2
+    peak = int(np.argmax(envelope))
 
     # Use a fraction of Newtonian chirp time to stay inside the early inspiral.
     q = params[0]
@@ -61,6 +104,14 @@ def windows(source, pm, v, params, freq, spectra):
     result = {"inspiral": sample(early, 1801), "merger": sample(late, 1201)}
     if pm:
         result["postmerger"] = sample([0, 0.018], 1501)
+    before, after = active_span(envelope, peak, fs, tau, source, pm)
+    # Retain all samples in the preset windows, including both end points.
+    before = max(before, int(np.ceil(-early[0] * fs)))
+    offsets = np.arange(-before, after + 1)
+    full = np.take(h.real, offsets + peak, axis=1, mode="wrap")
+    if not np.isfinite(full).all():
+        raise ValueError("non-finite strain")
+    result["full"] = (offsets * (scale / fs), full)
     return result
 
 
@@ -90,8 +141,9 @@ def package(source, pm, row, params, f, h, ms, download):
             data[name + "_plus"] = wave[0]
             data[name + "_cross"] = wave[1]
         output = io.BytesIO()
-        np.savez(output, **data)
+        np.savez_compressed(output, **data)
         return output.getvalue()
+    full = plots.pop("full")
     indices = np.linspace(0, len(f) - 1, 2048).round().astype(int)
     payload = {
         "source": source,
@@ -101,6 +153,7 @@ def package(source, pm, row, params, f, h, ms, download):
         "band": [float(f[0]), float(f[-1])],
         "version": "2.3.1",
         "spectrum": [rounded(f[indices]), *map(rounded, abs(h[:, indices]))],
+        "full": pack_trace(*full),
     }
     for name, (t, xy) in plots.items():
         payload[name] = [[float(t[0]), float(t[-1])], *map(rounded, xy)]

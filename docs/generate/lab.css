@@ -623,6 +623,175 @@ h1 {
 #units {
   text-align: right;
 }
+#amp {
+  font: 12px var(--mono);
+  letter-spacing: 0;
+  color: #aabdda;
+}
+.subtitle {
+  flex-wrap: wrap;
+}
+#time-tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+#time-tools button {
+  border-radius: 6px;
+  font-size: 13px;
+  justify-content: center;
+  height: 29px;
+  min-width: 28px;
+  padding: 0 6px;
+  color: #adbed6;
+}
+#time-tools button[aria-pressed='true'] {
+  color: var(--accent);
+  background: #183044;
+}
+#time-tools button:enabled:hover {
+  background: #223651;
+  color: white;
+}
+#time-tools #pan {
+  margin-left: 7px;
+}
+#time-tools svg {
+  width: 16px;
+  height: 16px;
+}
+#timeline {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 7px;
+  min-height: clamp(200px, 25vh, 365px);
+  margin-bottom: 4px;
+}
+#trace-area {
+  flex: 1;
+  position: relative;
+  min-height: 154px;
+}
+#timeline canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#markers {
+  pointer-events: none;
+}
+#strain,
+#overview {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+#strain.panning {
+  cursor: grab;
+}
+#strain.panning:active,
+#overview:active {
+  cursor: grabbing;
+}
+#overview {
+  position: relative;
+  margin: 0 5px;
+  height: 34px;
+  background: #0a1829;
+  border-radius: 6px;
+}
+#brush {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  box-shadow: inset 0 0 0 1px #75deffa8;
+  border-radius: 4px;
+  background: #63dfff16;
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#brush:active {
+  cursor: grabbing;
+}
+#overview.full #brush {
+  cursor: crosshair;
+  box-shadow: inset 0 0 0 1px #45627b;
+}
+#brush i {
+  position: absolute;
+  left: -5px;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 11px;
+  cursor: ew-resize;
+}
+#brush i + i {
+  right: -5px;
+  left: auto;
+}
+#brush i:after {
+  content: '';
+  width: 4px;
+  height: 21px;
+  border-radius: 3px;
+  background: #8dd7e9;
+}
+#overview:not(.full) #brush {
+  box-shadow: inset 0 0 0 1px #7ae3ffda;
+  background: #71e6fa2e;
+}
+@media (max-width: 1200px) {
+  .views button {
+    padding-inline: 8px;
+  }
+  .chartHead {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 700px) {
+  #timeline {
+    min-height: 319px;
+  }
+  #overview {
+    height: 42px;
+  }
+  #time-tools {
+    margin: 0;
+    gap: 2px;
+  }
+  #time-tools button {
+    font-size: 12px;
+    padding: 0 5px;
+    min-height: 34px;
+  }
+  #time-tools #pan {
+    margin-left: 1px;
+  }
+  .views button {
+    padding-inline: 6px;
+  }
+  #held {
+    white-space: normal !important;
+  }
+}
+@media (max-width: 390px) {
+  .views button {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+}
 .plots {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
@@ -678,6 +847,9 @@ h3 {
   color: #aec4db;
   text-align: center;
   padding: 0 24px;
+}
+.scope:has(#empty:not([hidden])) .metrics {
+  margin-top: auto;
 }
 .metrics {
   display: grid;

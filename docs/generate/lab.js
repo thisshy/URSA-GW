@@ -1,4 +1,5 @@
 import { Plot } from './charts.js';
+import { TimeView, decodeFull } from './timeline.js';
 import { orbit } from './orbit.js?v=3';
 
 const $ = (s) => document.querySelector(s);
@@ -57,12 +58,13 @@ const api =
     ? '/v1'
     : 'https://ursa-api.sunmcp.xyz/v1';
 const plot = $$('.plot').map((el) => new Plot(el)),
+  timeView = new TimeView(),
   setOrbit = orbit($('#sky'), $('#pause'));
 const fromLocation = () =>
   Object.hasOwn(spec, location.hash.slice(1).toUpperCase()) ? location.hash.slice(1).toUpperCase() : 'BBH';
 let source = fromLocation(),
   parts = false,
-  fd = false,
+  view = 'time',
   request = null,
   pinned = null,
   shown = null,
@@ -426,14 +428,22 @@ function plots() {
     $('#pin'),
     t('Hold the current signal as a dashed reference for your next run|保留本次曲线，下一次生成后以虚线对照'),
   );
-  $('#time').setAttribute('aria-pressed', String(!fd));
-  $('#frequency').setAttribute('aria-pressed', String(fd));
+  const fd = view === 'frequency';
+  const full = view === 'time' && (!d || !!d.full);
+  for (const id of ['time', 'split', 'frequency'])
+    $('#' + id).setAttribute('aria-pressed', String(id === view));
+  $('#plots').hidden = full;
+  $('#amp').hidden = !full || !d;
+  $('#units').hidden = full;
+  timeView.set(full && !!d, d, ref);
   $('#plots').classList.toggle('single', fd);
   txt('#units', fd ? t('Spectral amplitude|频谱振幅') : t('Strain|应变'));
   const a = fd ? 'spectrum' : 'inspiral',
     b = fd ? null : pm ? 'postmerger' : 'merger';
-  plot[0].set(d, a, fd ? t('Frequency|频率') : t('Inspiral|旋近'), ref);
-  plot[1].set(d, b, pm ? t('Postmerger|并合后') : t('Merger|并合'), ref);
+  if (!full) {
+    plot[0].set(d, a, fd ? t('Frequency|频率') : t('Inspiral|旋近'), ref);
+    plot[1].set(d, b, pm ? t('Postmerger|并合后') : t('Merger|并合'), ref);
+  }
   if (!d) {
     for (const id of ['inferTime', 'tdTime', 'wallTime', 'band']) txt('#' + id, '—');
     return;
@@ -507,6 +517,7 @@ async function run(download = false, manual = true) {
       const data = await res.json();
       if (!data.inspiral || !data.merger || !data.spectrum || data.source !== p.source) throw Error();
       if (request !== token) return;
+      if (data.full) data.full = decodeFull(data.full);
       shown = { data, p, elapsed: performance.now() - then };
       brief(p);
       plots();
@@ -533,7 +544,8 @@ function language() {
     'URSA-GW predicts the two complex strain spectra. The grid illustrates outgoing quadrupolar radiation with exaggerated displacement and a compressed clock. Drag it to rotate the orbit independently of the observer angles.|URSA-GW 计算两个偏振的复频谱。上方网格示意向外传播的四极辐射，时间经过压缩、起伏经过放大。拖动只改变示意图视角，波形的观测方向由观测角控制。',
     'Masses are in the detector frame. BBH uses the 60 M☉ model scaled to 10–10⁹ M☉. The reference frequency for eccentricity and spins is 300 Hz divided by the mass in solar units for BBH, and 70 Hz for BNS and NSBH. The initial radial anomaly is π.|质量采用探测器系。BBH 使用 60 M☉ 参考模型，缩放范围为 10 至 10⁹ M☉。偏心率和自旋的参考频率在 BBH 下为 300 Hz 除以总质量的太阳质量数值，其他两类为 70 Hz。初始径向近点角固定为 π。',
     'Use either component masses or total mass and mass ratio. Distance accepts any finite positive value. Its slider spans 0.01 to 100,000 Mpc. The total mass and the redshift determine the source mass. No cosmology is assumed.|可选择分量质量，或总质量与质量比。光度距离可输入任意有限正值，滑条覆盖 0.01 至 10 万 Mpc。源系质量由探测器系质量和红移换算，距离与红移独立输入。',
-    'The plots use two separate time windows reconstructed by interpolation after removing the analytic carrier, followed by an inverse Fourier transform. Each window shares one vertical scale across both polarizations and any pinned reference. Enable Compare, then change the inputs and generate again. Only overlapping times or frequencies are comparable.|时域图展示两个独立时间窗。扣除解析载波后插值，再恢复载波并做逆傅里叶变换。每个时间窗内两种偏振和对照波形共用纵轴。先点设为对照，再修改参数并生成，即可在重叠区间比较。',
+    'Drag across the waveforms to zoom in. Scroll or pinch to scale, and drag the lower selection or its edges to move or resize it. Double-click to reset. Both polarizations and the pinned reference share the same scale.|在波形上拖动框选，滚轮或双指缩放。拖动底部选区可平移，拖动两端可改变范围。双击恢复全长。两个偏振和对照波形共用同一标度。',
+    'The time series is reconstructed from the model band after carrier removal, interpolation, carrier restoration and inverse Fourier transform. The start is estimated from the joint envelope. BNS stops at the peak unless NRPM is enabled. The display uses 16-bit amplitudes and preserves extrema. NPZ includes the unquantized reconstruction.|时域信号由模型频带内的复频谱去除载波、插值、恢复载波并逆傅里叶变换得到。起点由双偏振联合包络估计。普通双中子星截至峰值，启用 NRPM 后延伸至峰值后 0.5 秒。显示使用 16 位振幅并保留极值，NPZ 包含未量化的重建结果。',
     'Inference includes projection and amplitude scaling. Total elapsed includes conversion, transfer and any wait. Download NPZ reruns the displayed parameters and returns the native spectra and the displayed time windows. Requests are rate limited.|推理耗时含投影和振幅缩放。请求总耗时包括时域转换、传输和等待。下载会用图中参数重新计算，保存完整原生频谱与展示的时域窗口。每个地址每分钟最多 12 次请求。',
   ];
   $('#methods').replaceChildren(
@@ -594,11 +606,15 @@ $('#language').onclick = () => {
   language();
 };
 $('#time').onclick = () => {
-  fd = false;
+  view = 'time';
+  plots();
+};
+$('#split').onclick = () => {
+  view = 'split';
   plots();
 };
 $('#frequency').onclick = () => {
-  fd = true;
+  view = 'frequency';
   plots();
 };
 $('#pin').onclick = () => {

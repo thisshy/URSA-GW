@@ -5,14 +5,15 @@ The [live generator](https://thisshy.github.io/URSA-GW/generate/) submits one bi
 ## Interpret the plots
 
 - Both masses are in the detector frame. The BBH reference frequency is 300 Hz divided by the numerical total mass in solar masses. Redshift converts the detector mass to a source mass for the scaling routine. Distance is independent of redshift.
-- The two panels are separate time windows. Their positions follow the chirp timescale and the merger scale. Each panel uses a common strain scale for both polarizations and the pinned signal. The dashed reference is shown where the two time or frequency ranges overlap.
-- The model predicts complex frequency-domain strain. For visualization, we divide out the analytic carrier, interpolate the residual, restore the carrier and take an inverse Fourier transform. Zero time is the peak of the combined analytic polarization envelope. These short windows are for visualization. Use the full spectra for analysis.
-- For a calibrated nonspinning BNS with the NRPM option enabled, the second panel shows the first 18 ms after the peak. The download retains the merger window as well.
+- **Time domain** opens on the full reconstructed signal. Drag across the main plot to select a time interval. Zoom with the wheel or pinch, pan by dragging the highlighted interval below, or resize it at either end. Double-click or select **Full** to reset. The arrow keys pan, + and − zoom, and Home resets the view. **Split view** retains the two detailed windows.
+- The model predicts complex frequency-domain strain. We divide out the analytic carrier, interpolate the residual, restore the carrier and take an inverse Fourier transform. Zero time is the peak of the joint analytic envelope. The start of the effective in-band signal is estimated from sustained power above the early spectral leakage floor. The periodic FFT buffer extends beyond this interval.
+- Standard BNS ends at the peak. With NRPM, the full trace includes the 0.5 s extension, and **Postmerger** zooms into the first 18 ms. The BBH and NSBH views retain the ringdown with 120 ms at the reference BBH mass and 18 ms for NSBH. BBH times scale with detector-frame total mass.
+- The interactive plot uses 16-bit amplitudes at every reconstructed sample time. Zooming happens locally. Dense views retain each column's extrema in time order. Both polarizations and the dashed comparison share a scale within the displayed interval.
 - Inference time includes angular projection and distance scaling. A new parameter region may require a CUDA graph capture. The end-to-end time includes the separate time transform, serialization and network round trip.
 
 ## Download
 
-**Download NPZ** recomputes the displayed parameters. The native positive frequencies in Hz and the full complex spectra in seconds are stored in `frequency_hz`, `h_plus` and `h_cross`. Read the sampled time windows from `inspiral_seconds`, `inspiral_plus`, `inspiral_cross` and the corresponding `merger_` or `postmerger_` keys. The file also contains `inputs`, `input_labels`, `source`, `mass_frame`, `angle_unit`, `model` and `postmerger`. Use `numpy.load(path, allow_pickle=False)`.
+**Download NPZ** recomputes the displayed parameters. Use `full_seconds`, `full_plus` and `full_cross` for the full unquantized time series at any zoom level. The native positive frequencies in Hz and complex spectra in seconds are stored in `frequency_hz`, `h_plus` and `h_cross`. The `inspiral_`, `merger_` and optional `postmerger_` arrays contain the detailed windows. The file also contains `inputs`, `input_labels`, `source`, `mass_frame`, `angle_unit`, `model` and `postmerger`. Use `numpy.load(path, allow_pickle=False)`.
 
 ## Running the service
 
