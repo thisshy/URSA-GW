@@ -1,5 +1,5 @@
 import { Plot } from './charts.js';
-import { orbit } from './orbit.js';
+import { orbit } from './orbit.js?v=3';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -530,7 +530,7 @@ function language() {
   $$('[data-lang]').forEach((el) => (el.textContent = t(el.dataset.lang)));
   $$('[data-tip]').forEach((el) => title(el, t(el.dataset.tip)));
   const notes = [
-    'URSA-GW predicts the two complex strain spectra. The source illustration is schematic. Drag it to rotate the orbit independently of the observer angles.|URSA-GW 计算两个偏振的复频谱。上方为轨道示意，拖动只改变示意图视角，波形的观测方向由观测角控制。',
+    'URSA-GW predicts the two complex strain spectra. The grid illustrates outgoing quadrupolar radiation with exaggerated displacement and a compressed clock. Drag it to rotate the orbit independently of the observer angles.|URSA-GW 计算两个偏振的复频谱。上方网格示意向外传播的四极辐射，时间经过压缩、起伏经过放大。拖动只改变示意图视角，波形的观测方向由观测角控制。',
     'Masses are in the detector frame. BBH uses the 60 M☉ model scaled to 10–10⁹ M☉. The reference frequency for eccentricity and spins is 300 Hz divided by the mass in solar units for BBH, and 70 Hz for BNS and NSBH. The initial radial anomaly is π.|质量采用探测器系。BBH 使用 60 M☉ 参考模型，缩放范围为 10 至 10⁹ M☉。偏心率和自旋的参考频率在 BBH 下为 300 Hz 除以总质量的太阳质量数值，其他两类为 70 Hz。初始径向近点角固定为 π。',
     'Use either component masses or total mass and mass ratio. Distance accepts any finite positive value. Its slider spans 0.01 to 100,000 Mpc. The total mass and the redshift determine the source mass. No cosmology is assumed.|可选择分量质量，或总质量与质量比。光度距离可输入任意有限正值，滑条覆盖 0.01 至 10 万 Mpc。源系质量由探测器系质量和红移换算，距离与红移独立输入。',
     'The plots use two separate time windows reconstructed by interpolation after removing the analytic carrier, followed by an inverse Fourier transform. Each window shares one vertical scale across both polarizations and any pinned reference. Enable Compare, then change the inputs and generate again. Only overlapping times or frequencies are comparable.|时域图展示两个独立时间窗。扣除解析载波后插值，再恢复载波并做逆傅里叶变换。每个时间窗内两种偏振和对照波形共用纵轴。先点设为对照，再修改参数并生成，即可在重叠区间比较。',
