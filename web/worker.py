@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from domain import EXAMPLES, LENGTH, PACKET, REMNANT, decode
+from signals import package, windows
 
 from ursa_gw import WaveformGenerator, scale_bbh_modes
 
@@ -61,7 +62,9 @@ def load_model(key):
     model = WaveformGenerator(MODEL_ROOT / source, device="cuda", postmerger=pm)
     sample = REMNANT if pm else EXAMPLES[source]
     for _ in range(2):
-        _, _, h, ms = predict(model, source, sample)
+        p, f, h, ms = predict(model, source, sample)
+    # Build the FFT plan on the same thread and CUDA stream used for requests.
+    windows(source, pm, sample, p, f, h, use_cuda=True)
     print(
         "Ready",
         key,
@@ -76,9 +79,7 @@ def load_model(key):
 
 
 def compute(key, row, download):
-    from signals import package
-
-    return package(*key, row, *predict(models[key], key[0], row), download)
+    return package(*key, row, *predict(models[key], key[0], row), download, use_cuda=True)
 
 
 def unload():

@@ -4,10 +4,36 @@ import base64
 import unittest
 
 import numpy as np
-from signals import active_span, pack_trace
+import torch
+from domain import EXAMPLES, REMNANT
+from signals import active_span, pack_trace, windows
+
+from ursa_gw.post_newtonian import reference_torch
 
 
 class TimeSeriesTest(unittest.TestCase):
+    @unittest.skipUnless(torch.cuda.is_available(), "CUDA required for transform comparison")
+    def test_cuda_matches_cpu_windows(self):
+        for source, pm in [("BBH", False), ("BNS", False), ("NSBH", False), ("BNS", True)]:
+            with self.subTest(source=source, postmerger=pm):
+                row = list(REMNANT if pm else EXAMPLES[source])
+                black = source == "BBH"
+                if black:
+                    row[0] = 137.0  # Exercise mass rescaling on a noninteger frequency grid.
+                params = np.array([*row[1:9], 60 if black else row[0], *row[9:11]])
+                grid = np.geomspace(5, 1024, 1024) if black else np.geomspace(70, 8192, 1024)
+                carrier = reference_torch(params, grid, source=source)[0].numpy()
+                h = carrier * np.stack([1 + 0.2 * np.sin(grid / 71), 0.7j * np.exp(0.001j * grid)])
+                f = grid * (60 / row[0]) if black else grid
+                args = source, pm, row, params, f, h
+                reference = windows(*args)
+                actual = windows(*args, use_cuda=True)
+                self.assertEqual(set(reference), set(actual))
+                for name, (t, strain) in reference.items():
+                    tt, gpu = actual[name]
+                    np.testing.assert_array_equal(tt, t)
+                    np.testing.assert_allclose(gpu, strain, rtol=0, atol=1e-9 * np.max(abs(strain)))
+
     def test_wrapped_inspiral_and_endpoints(self):
         fs = 65536
         n = fs * 16

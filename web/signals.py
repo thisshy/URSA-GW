@@ -3,14 +3,16 @@
 import base64
 import io
 import json
+import math
 import time
 
 import numpy as np
+import torch
 from domain import FIELDS
-from scipy.fft import ifft, rfftfreq
+from scipy.fft import ifft
 from scipy.interpolate import CubicSpline
 
-from ursa_gw.post_newtonian import MTSUN, reference_torch
+from ursa_gw.post_newtonian import MTSUN, exact_pn_coefficients, reference_torch
 
 
 def active_span(envelope, peak, fs, tau, source, pm):
@@ -20,9 +22,13 @@ def active_span(envelope, peak, fs, tau, source, pm):
     # Use the power in half-cycle blocks, well away from the final peak.
     # A sustained crossing avoids isolated side lobes of the band-limited signal.
     steps = min(round(1.55 * tau * fs), len(envelope) // 2) // block
-    delay = np.arange(steps * block, 0, -1)
-    power = np.take(envelope, peak - delay, mode="wrap").reshape(steps, block).mean(axis=1)
-    lookback = delay[::block] / fs
+    if torch.is_tensor(envelope):
+        ids = torch.arange(peak - steps * block, peak, device=envelope.device)
+        power = envelope[ids % len(envelope)].reshape(steps, block).mean(dim=1).cpu().numpy()
+    else:
+        ids = np.arange(peak - steps * block, peak)
+        power = np.take(envelope, ids, mode="wrap").reshape(steps, block).mean(axis=1)
+    lookback = np.arange(steps, 0, -1) * block / fs
     level = np.median(power[(lookback > 0.27 * tau) & (lookback < 0.61 * tau)])
     floor = np.median(power[: max(1, steps // 10)])
     above = power > max(0.015 * level, 12 * floor)
@@ -54,28 +60,57 @@ def pack_trace(t, wave):
     }
 
 
-def windows(source, pm, v, params, freq, spectra):
-    # Work on the reference grid for BBH, then transform seconds and df together.
-    black = source == "BBH"
-    scale = v[0] / 60 if black else 1.0
-    base = freq * scale
-    fs = 8192 if black else 65536
-    n = fs * (256 if black else 32)
-    nodes = rfftfreq(n, 1 / fs)
-    lo = np.searchsorted(nodes, base[0] * (1 - 1e-12))
-    hi = np.searchsorted(nodes, base[-1] * (1 + 1e-12), side="right")
-    u = nodes[lo:hi]
+def _cpu_signal(source, params, base, spectra, n, period, lo, hi, gain):
+    u = np.arange(lo, hi) / period
 
     def carrier(grid):
-        return reference_torch(params, grid.copy(), source=source)[0].numpy()
+        return reference_torch(params, grid, source=source)[0].numpy()
 
     residual = CubicSpline(base, spectra / carrier(base), axis=-1)
     h = np.zeros((2, n), np.complex128)
     h[:, lo:hi] = residual(u) * carrier(u)
     h = ifft(h, axis=1, overwrite_x=True, workers=2)
-    h *= 2 * fs / scale
+    h *= gain
     envelope = np.abs(h[0]) ** 2 + np.abs(h[1]) ** 2
-    peak = int(np.argmax(envelope))
+    return h.real, envelope, int(np.argmax(envelope))
+
+
+def _cuda_signal(source, params, base, spectra, n, period, lo, hi, gain):
+    grid = torch.as_tensor(base, dtype=torch.float64, device="cuda")
+    u = torch.arange(lo, hi, dtype=torch.float64, device="cuda") / period
+    p = torch.as_tensor(params, dtype=torch.float64, device="cuda")
+    carrier = reference_torch(
+        p, torch.cat((grid, u)), source=source, pn=exact_pn_coefficients(params)
+    )[0]
+    # Fit the sparse not-a-knot spline in SciPy. Evaluate its local cubic
+    # polynomials on the dense FFT grid without moving that grid to the host.
+    residual = spectra / carrier[: len(base)].cpu().numpy()
+    spline = CubicSpline(base, residual, axis=-1)
+    c = torch.as_tensor(spline.c, device="cuda")
+    idx = (torch.searchsorted(grid, u, right=True) - 1).clamp_(0, len(base) - 2)
+    dx = (u - grid[idx])[:, None]
+    a, b, c1, d = c.index_select(1, idx).unbind(0)
+    values = ((a * dx + b) * dx + c1) * dx + d
+    # Keep the analytic signal complex until the joint envelope is measured.
+    h = torch.zeros((2, n), dtype=torch.complex128, device="cuda")
+    h[:, lo:hi] = values.T * carrier[len(base) :]
+    h = torch.fft.ifft(h, dim=1).mul_(gain)
+    envelope = h[0].abs().square() + h[1].abs().square()
+    return h.real, envelope, int(envelope.argmax().item())
+
+
+@torch.inference_mode()
+def windows(source, pm, v, params, freq, spectra, *, use_cuda=False):
+    # Work on the reference grid for BBH, then transform seconds and df together.
+    black = source == "BBH"
+    scale = v[0] / 60 if black else 1.0
+    base = freq * scale
+    fs, period = (8192, 256) if black else (65536, 32)
+    n = fs * period
+    lo = max(0, math.ceil(base[0] * (1 - 1e-12) * period))
+    hi = min(n // 2 + 1, math.floor(base[-1] * (1 + 1e-12) * period) + 1)
+    transform = _cuda_signal if use_cuda else _cpu_signal
+    strain, envelope, peak = transform(source, params, base, spectra, n, period, lo, hi, 2 * fs / scale)
 
     # Use a fraction of Newtonian chirp time to stay inside the early inspiral.
     q = params[0]
@@ -92,11 +127,22 @@ def windows(source, pm, v, params, freq, spectra):
         early = np.array([-1.64, -1.4]) * tau / 2.09303
         late = [-0.009, 0.003]
 
+    before, after = active_span(envelope, peak, fs, tau, source, pm)
+    before = max(before, int(np.ceil(-early[0] * fs)))
+    # Transfer only the visible interval and the support for the detail splines.
+    pad = 5
+    left, right = peak - before - pad, peak + after + pad + 1
+    if use_cuda:
+        ids = torch.arange(left, right, device=strain.device) % n
+        data = strain.index_select(1, ids).cpu().numpy()
+    else:
+        data = strain[:, np.arange(left, right) % n]
+
     def sample(bounds, count):
         a, b = bounds
         t = np.linspace(a, b, count)
-        ids = np.arange(int(a * fs) - 5, int(b * fs) + 6)
-        xy = CubicSpline(ids / fs, h.real[:, (ids + peak) % n], axis=-1)(t)
+        ids = np.arange(int(a * fs) - pad, int(b * fs) + pad + 1)
+        xy = CubicSpline(ids / fs, data[:, ids + before + pad], axis=-1)(t)
         if not np.isfinite(xy).all():
             raise ValueError("non-finite strain")
         return t * scale, xy
@@ -104,11 +150,8 @@ def windows(source, pm, v, params, freq, spectra):
     result = {"inspiral": sample(early, 1801), "merger": sample(late, 1201)}
     if pm:
         result["postmerger"] = sample([0, 0.018], 1501)
-    before, after = active_span(envelope, peak, fs, tau, source, pm)
-    # Retain all samples in the preset windows, including both end points.
-    before = max(before, int(np.ceil(-early[0] * fs)))
     offsets = np.arange(-before, after + 1)
-    full = np.take(h.real, offsets + peak, axis=1, mode="wrap")
+    full = data[:, pad:-pad]
     if not np.isfinite(full).all():
         raise ValueError("non-finite strain")
     result["full"] = (offsets * (scale / fs), full)
@@ -119,9 +162,9 @@ def rounded(x):
     return [float(f"{v:.6g}") for v in x]
 
 
-def package(source, pm, row, params, f, h, ms, download):
+def package(source, pm, row, params, f, h, ms, download, *, use_cuda=False):
     start = time.perf_counter()
-    plots = windows(source, pm, row, params, f, h)
+    plots = windows(source, pm, row, params, f, h, use_cuda=use_cuda)
     conversion = (time.perf_counter() - start) * 1e3
     if download:
         data = {
