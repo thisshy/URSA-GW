@@ -298,7 +298,10 @@ export class TimeView {
   }
   bindBrush() {
     const nav = this.overview;
-    const fraction = (e) => bound((e.clientX - nav.getBoundingClientRect().left) / nav.clientWidth);
+    const fraction = (e) => {
+      const rect = nav.getBoundingClientRect();
+      return bound((e.clientX - rect.left) / rect.width);
+    };
     let drag;
     nav.onpointerdown = (e) => {
       if (!e.isPrimary || !this.signal || e.button !== 0) return;
@@ -306,23 +309,32 @@ export class TimeView {
       e.preventDefault();
       const u = fraction(e),
         t = this.left + u * this.duration;
-      const gap = (10 * this.duration) / nav.clientWidth;
+      const inside = t >= this.a && t <= this.b;
+      // Keep both grips usable on narrow selections and leave the middle for panning.
+      const reach = (10 * this.duration) / nav.clientWidth;
+      const gap = inside ? Math.min(reach, (this.b - this.a) / 3) : reach;
       const l = Math.abs(this.a - t),
         r = Math.abs(this.b - t);
       let side = 'new';
-      if (Math.min(l, r) < gap && (this.b - this.a > 2 * gap || t < this.a || t > this.b)) {
+      if (Math.min(l, r) <= gap) {
         side = l < r ? 'left' : 'right';
-      } else if (t >= this.a - gap && t <= this.b + gap && this.selection !== 'full') side = 'move';
+      } else if (inside && this.selection !== 'full') side = 'move';
       drag = { u, side, a: this.a, b: this.b, t };
     };
     nav.onpointermove = (e) => {
       if (!drag || !nav.hasPointerCapture(e.pointerId)) return;
       const { u, side, a, b, t } = drag,
-        du = fraction(e) - u,
+        pos = fraction(e),
+        du = pos - u,
         dx = du * this.duration;
       if (side === 'move') this.range(a + dx, b + dx);
-      if (side === 'left') this.range(Math.min(b - this.minSpan, a + dx), b);
-      if (side === 'right') this.range(a, Math.max(a + this.minSpan, b + dx));
+      if (side === 'left' || side === 'right') {
+        let edge = (side === 'left' ? a : b) + dx;
+        if (pos * nav.clientWidth <= 1) edge = this.left;
+        if ((1 - pos) * nav.clientWidth <= 1) edge = this.right;
+        if (side === 'left') this.range(clamp(edge, this.left, b - this.minSpan), b);
+        else this.range(a, clamp(edge, a + this.minSpan, this.right));
+      }
       if (side === 'new' && Math.abs(du) * nav.clientWidth >= 3)
         this.range(Math.min(t, t + dx), Math.max(t, t + dx));
     };

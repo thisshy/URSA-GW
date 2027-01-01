@@ -1,5 +1,5 @@
 import { Plot } from './charts.js';
-import { TimeView, decodeFull } from './timeline.js';
+import { TimeView, decodeFull } from './timeline.js?v=2';
 import { orbit } from './orbit.js?v=3';
 
 const $ = (s) => document.querySelector(s);
