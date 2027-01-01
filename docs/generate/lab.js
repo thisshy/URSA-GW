@@ -369,8 +369,6 @@ function brief(v) {
   setOrbit(v);
 }
 const messages = {
-  ready: 'NVIDIA A800 · Ready|NVIDIA A800 · 就绪',
-  changed: 'Inputs changed · Generate to update|参数已修改，点击生成更新结果',
   loading: 'Computing on NVIDIA A800…|正在调用 A800 计算…',
   warming: 'Loading the model · Retrying automatically|模型加载中，稍后自动重试',
   busy: 'GPU in use · Waiting for a slot|正在排队等待 GPU',
@@ -378,7 +376,6 @@ const messages = {
   invalid: 'Check the physical parameter ranges|请检查输入参数是否在模型范围内',
   offline: 'Service unavailable · Please retry|暂时无法连接推理服务，请重试',
   preparing: 'Preparing spectra and time windows…|正在打包完整频谱和时域窗口…',
-  saved: 'NPZ download started|已开始下载 NPZ 文件',
 };
 let status = 'ready';
 function state(value) {
@@ -386,7 +383,8 @@ function state(value) {
   const error = ['limit', 'offline', 'invalid'].includes(value);
   const active = ['warming', 'busy', 'loading', 'preparing'].includes(value);
   $('.state').dataset.state = error ? 'error' : active ? 'busy' : value;
-  txt('#status', t(messages[value]));
+  $('.state').hidden = !(error || active) || !shown;
+  txt('#status', error || active ? t(messages[value]) : '');
   $('#empty').hidden = !!shown;
   txt(
     '#empty',
@@ -396,7 +394,8 @@ function state(value) {
         ? t(messages[value])
         : t('Generate a waveform to see both polarizations.|点击生成，查看两种偏振。'),
   );
-  txt('#generate span', request ? t('Cancel|取消') : t('Generate waveform|生成波形'));
+  const action = shown && draft && !matches() ? 'Update waveform|更新波形' : 'Generate waveform|生成波形';
+  txt('#generate span', request ? t('Cancel|取消') : t(action));
   $('#generate').disabled = !request && !draft;
   $('#pin').disabled = !shown || !!request;
   $('#download').disabled = !shown || !!request;
@@ -430,19 +429,13 @@ function plots() {
   $('#time').setAttribute('aria-pressed', String(!fd));
   $('#frequency').setAttribute('aria-pressed', String(fd));
   $('#plots').classList.toggle('single', fd);
-  txt(
-    '#units',
-    fd
-      ? t('Spectral amplitude · log scale|频谱振幅 · 对数坐标')
-      : t('Strain · individual windows|应变 · 分窗标度'),
-  );
+  txt('#units', fd ? t('Spectral amplitude|频谱振幅') : t('Strain|应变'));
   const a = fd ? 'spectrum' : 'inspiral',
     b = fd ? null : pm ? 'postmerger' : 'merger';
   plot[0].set(d, a, fd ? t('Frequency|频率') : t('Inspiral|旋近'), ref);
   plot[1].set(d, b, pm ? t('Postmerger|并合后') : t('Merger|并合'), ref);
   if (!d) {
     for (const id of ['inferTime', 'tdTime', 'wallTime', 'band']) txt('#' + id, '—');
-    txt('#readout', t('URSA-GW · Live inference|在线推理 · 按当前参数计算'));
     return;
   }
   const [lo, hi] = d.band;
@@ -451,14 +444,6 @@ function plots() {
   txt('#tdTime', timeText(d.transform_ms));
   txt('#wallTime', timeText(shown.elapsed));
   txt('#band', pretty(lo * unit, 4) + '–' + pretty(hi * unit, 4) + (unit === 1e3 ? ' mHz' : ' Hz'));
-  txt(
-    '#readout',
-    d.nodes.toLocaleString('en-US') +
-      t(' frequency nodes · | 个频率点 · ') +
-      (fd
-        ? t('Magnitude of both polarizations|两种偏振的频谱模值')
-        : t('t = 0 at the joint envelope peak|双偏振联合包络峰值为零时刻')),
-  );
 }
 const sleep = (ms, signal) =>
   new Promise((resolve, reject) => {
@@ -621,7 +606,20 @@ $('#pin').onclick = () => {
   plots();
 };
 $('#download').onclick = () => run(true);
-$('#about').onclick = () => $('#guide').showModal();
+$('#about').onclick = () => {
+  const n = shown?.data.nodes;
+  $('#nodeInfo').hidden = !n;
+  if (n) {
+    txt(
+      '#nodeInfo',
+      n.toLocaleString('en-US') +
+        t(
+          ' native frequency nodes. Time zero is the peak of the joint polarization envelope.| 个原生频率点。时间零点取两个偏振联合包络的峰值。',
+        ),
+    );
+  }
+  $('#guide').showModal();
+};
 $('#close').onclick = () => $('#guide').close();
 $('#full').hidden = !document.fullscreenEnabled;
 $('#full').onclick = () =>

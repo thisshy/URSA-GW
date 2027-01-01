@@ -15,8 +15,8 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23071022' rx='8' width='32' height='32'/%3E%3Cpath d='M3 16Q7 11 9 16T14 16Q17 1 19 16T23 16Q25 8 27 16H30' stroke='%236ae6ff' stroke-width='2.3' fill='none'/%3E%3C/svg%3E"
     />
     <link rel="preload" href="assets/sora.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="lab.css" />
-    <script type="module" src="lab.js"></script>
+    <link rel="stylesheet" href="lab.css?v=2" />
+    <script type="module" src="lab.js?v=2"></script>
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -117,7 +117,7 @@
           <button type="submit" id="generate">
             <svg><use href="#wave" /></svg><span></span>
           </button>
-          <div class="state"><i></i><span id="status" aria-live="polite"></span></div>
+          <div class="state" hidden><i></i><span id="status" aria-live="polite"></span></div>
         </div>
       </form>
       <article>
@@ -132,7 +132,7 @@
             </div>
           </div>
           <button id="pause" data-tip="Play or pause the schematic orbit|播放或暂停轨道示意">
-            <span id="orbitText" data-lang="Schematic orbit|轨道示意"></span><span id="pauseIcon"></span>
+            <span id="pauseIcon"></span>
           </button>
         </section>
         <section class="scope" id="scope">
@@ -182,18 +182,12 @@
           </div>
           <div id="empty" role="status"></div>
           <div class="metrics">
-            <div><label data-lang="Inference|模型推理"></label><output id="inferTime">—</output></div>
+            <div><label data-lang="A800 inference|A800 推理"></label><output id="inferTime">—</output></div>
             <div><label data-lang="Time conversion|时域转换"></label><output id="tdTime">—</output></div>
             <div><label data-lang="Total elapsed|请求总耗时"></label><output id="wallTime">—</output></div>
             <div><label data-lang="Frequency band|模型频段"></label><output id="band">—</output></div>
           </div>
         </section>
-        <footer>
-          <span id="readout"></span>
-          <a href="https://arxiv.org/abs/2611.04713"
-            >arXiv:2611.04713 <svg><use href="#pop" /></svg
-          ></a>
-        </footer>
       </article>
     </main>
     <dialog id="guide">
@@ -201,12 +195,16 @@
         <h2>URSA-GW v2.3.1</h2>
         <button id="close" data-tip="Close|关闭">×</button>
       </div>
+      <p id="nodeInfo" hidden></p>
       <div id="methods"></div>
-      <a
-        class="minor"
-        href="https://github.com/thisshy/URSA-GW#parameter-ranges"
-        data-lang="Parameter ranges ↗|查看模型范围 ↗"
-      ></a>
+      <div class="row">
+        <a
+          class="minor"
+          href="https://github.com/thisshy/URSA-GW#parameter-ranges"
+          data-lang="Parameter ranges ↗|查看模型范围 ↗"
+        ></a>
+        <a class="minor" href="https://arxiv.org/abs/2611.04713">arXiv:2611.04713 ↗</a>
+      </div>
     </dialog>
     <noscript>Enable JavaScript to run the waveform generator.</noscript>
   </body>

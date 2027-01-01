@@ -65,8 +65,7 @@ nav,
 .state,
 .key,
 .kicker,
-.values,
-footer {
+.values {
   display: flex;
   align-items: center;
 }
@@ -102,8 +101,7 @@ button:not(:disabled):hover,
 summary:hover {
   color: var(--accent);
 }
-.row,
-footer {
+.row {
   justify-content: space-between;
   gap: 8px;
 }
@@ -148,12 +146,10 @@ nav {
   color: #bed0e8;
   font-size: 14px;
 }
-nav a,
-footer a {
+nav a {
   gap: 4px;
 }
-nav a svg,
-footer a svg {
+nav a svg {
   width: 14px;
   height: 14px;
 }
@@ -440,8 +436,7 @@ input[type='checkbox'] {
   box-shadow: 0 0 9px #65f8a470;
   flex-shrink: 0;
 }
-.state[data-state='error'] i,
-.state[data-state='changed'] i {
+.state[data-state='error'] i {
   background: var(--danger);
 }
 .state[data-state='error'] {
@@ -706,14 +701,6 @@ output {
 #inferTime {
   color: var(--good);
 }
-footer {
-  padding-top: 14px;
-  font-size: 12px;
-  color: #96aac5;
-}
-footer a {
-  white-space: nowrap;
-}
 dialog {
   width: min(90%, 540px);
   background: #101c2e;
@@ -754,7 +741,6 @@ dialog a.minor {
   .subtitle,
   .state,
   .metrics label,
-  footer,
   .plot .row span {
     font-size: 14px;
   }
@@ -805,9 +791,6 @@ dialog a.minor {
   }
   .metrics {
     padding: 14px 0;
-  }
-  footer {
-    padding-top: 9px;
   }
 }
 @media (max-width: 1170px) {
@@ -903,10 +886,6 @@ dialog a.minor {
     grid-area: 6/2;
     align-self: end;
   }
-  footer {
-    padding-top: 0;
-    padding-bottom: 12px;
-  }
   .metrics {
     padding: 13px 0;
   }
@@ -974,9 +953,6 @@ dialog a.minor {
     bottom: 0;
     right: 1%;
   }
-  #orbitText {
-    display: none;
-  }
   form {
     display: block;
     padding: 15px;
@@ -1039,9 +1015,6 @@ dialog a.minor {
   }
   .options #download span {
     display: inline;
-  }
-  footer {
-    flex-wrap: wrap;
   }
   #empty {
     inset: 108px 0 140px;
