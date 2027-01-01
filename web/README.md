@@ -10,6 +10,7 @@ The [live generator](https://thisshy.github.io/URSA-GW/generate/) submits one bi
 - Standard BNS ends at the peak. With NRPM, the full trace includes the 0.5 s extension, and **Postmerger** zooms into the first 18 ms. The BBH and NSBH views retain the ringdown with 120 ms at the reference BBH mass and 18 ms for NSBH. BBH times scale with detector-frame total mass.
 - The interactive plot uses 16-bit amplitudes at every reconstructed sample time. Zooming happens locally. Dense views retain each column's extrema in time order. Both polarizations and the dashed comparison share a scale within the displayed interval.
 - Inference time includes angular projection and distance scaling. A new parameter region may require a CUDA graph capture. The end-to-end time includes the separate time transform, serialization and network round trip.
+- Switching back to a binary class with unchanged inputs restores its most recent successful plot in the current tab. Generating or downloading always makes a new request. The browser retries transient connection failures automatically.
 
 ## Download
 
@@ -23,7 +24,7 @@ Run the worker and HTTP service as separate processes with a dedicated runtime d
 
 ```sh
 mkdir -p -m 700 socket
-URSA_PREWARM=1 python web/worker.py
+URSA_PREWARM=1 URSA_IDLE_SECONDS=0 python web/worker.py
 ```
 
 In a second terminal, start the API.
@@ -34,6 +35,8 @@ URSA_ORIGIN=http://127.0.0.1:8080 python web/api.py
 
 Serve `docs/` at `http://127.0.0.1:8080` and reverse proxy only `/v1/health`, `/v1/generate` and `/v1/download` to `127.0.0.1:18741`. The browser uses the same origin on localhost. Other deployments must configure their own HTTPS endpoint in `lab.js`.
 
-The worker takes a fixed-length binary request over a Unix socket. The API validates the allowed fields before passing them on. Both layers enforce the physical domain. The service has one inference slot and permits 12 requests per client and 48 total per rolling minute. The GPU cache is cleared after 1,800 seconds of inactivity by default. Configure paths with `URSA_MODELS` and `URSA_SOCKET`.
+The worker takes a fixed-length binary request over a Unix socket. The API validates the allowed fields before passing them on. Both layers enforce the physical domain. The service has one inference slot and permits 12 requests per client and 48 total per rolling minute. Configure paths with `URSA_MODELS` and `URSA_SOCKET`.
+
+`URSA_PREWARM=1` loads BBH, BNS, NSBH and the optional BNS postmerger model at startup. Set `URSA_IDLE_SECONDS=0` to keep the models in GPU memory while the worker is running. Omit this setting to release them after 1,800 seconds of inactivity.
 
 For an Internet-facing deployment, restrict filesystem access separately for the gateway and worker, use a dedicated HTTPS proxy and set `URSA_ORIGIN` and `URSA_HOST`. In this mode the proxy must supply a trusted, overwritten `CF-Connecting-IP` header. Keep the API on loopback and keep the model directory outside the static site. The application does not write input parameters or generated waveforms to disk.

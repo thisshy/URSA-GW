@@ -1,3 +1,4 @@
+import { fetchWaveform } from './request.js?v=1';
 import { Plot } from './charts.js';
 import { TimeView, decodeFull } from './timeline.js?v=2';
 import { orbit } from './orbit.js?v=3';
@@ -50,6 +51,8 @@ const keys = [
 ];
 const spins = keys.slice(3, 9);
 const draftFor = (source, row = spec[source].initial) => Object.fromEntries(keys.map((k, i) => [k, row[i]]));
+// Keep only the last successful result of each family in this tab.
+const recent = new Map();
 const memory = Object.fromEntries(Object.keys(spec).map((s) => [s, draftFor(s)]));
 const pretty = (v, n = 6) => (Number.isFinite(v) ? Number(v.toPrecision(n)).toString() : '—');
 const clamp = (n, l, h) => Math.min(h, Math.max(l, n));
@@ -66,6 +69,7 @@ let source = fromLocation(),
   parts = false,
   view = 'time',
   request = null,
+  pendingParams = null,
   pinned = null,
   shown = null,
   draft = null;
@@ -343,6 +347,11 @@ function update() {
   );
   $('#validation').hidden = !problems.length;
   txt('#validation', problems[0] || '');
+  if (pendingParams && (problems.length || !sameParameters(pendingParams, { source, ...v }))) {
+    request.abort();
+    request = pendingParams = null;
+    state('ready');
+  }
   $('#generate').disabled = !!problems.length || !!request;
   if (problems.length) {
     draft = null;
@@ -356,8 +365,12 @@ function update() {
   if (!shown) brief(draft);
   if (!request) state(shown && !matches() ? 'changed' : shown ? 'ready' : status);
 }
+function sameParameters(a, b) {
+  return !!a && !!b && a.source === b.source && a.postmerger === b.postmerger &&
+    keys.every((k) => a[k] === b[k]);
+}
 function matches() {
-  return JSON.stringify(shown?.p) === JSON.stringify(draft);
+  return sameParameters(shown?.p, draft);
 }
 function brief(v) {
   const m = v.mass / (1 + v.q);
@@ -372,7 +385,11 @@ function brief(v) {
 }
 const messages = {
   loading: 'Computing on NVIDIA A800…|正在调用 A800 计算…',
-  warming: 'Loading the model · Retrying automatically|模型加载中，稍后自动重试',
+  warming: 'Loading the model…|正在加载模型…',
+  reconnecting: 'Reconnecting…|正在重新连接…',
+  cooldown: 'Rate limit reached. Retrying in a minute…|请求较多，1 分钟后自动重试…',
+  timeout: 'The request took too long.|等待超时，请重试',
+  invalidResponse: 'Incomplete data. Please retry.|波形数据不完整，请重试',
   busy: 'GPU in use · Waiting for a slot|正在排队等待 GPU',
   limit: 'Rate limit · Please retry in one minute|达到调用频率上限，请稍后重试',
   invalid: 'Check the physical parameter ranges|请检查输入参数是否在模型范围内',
@@ -382,20 +399,19 @@ const messages = {
 let status = 'ready';
 function state(value) {
   status = value;
-  const error = ['limit', 'offline', 'invalid'].includes(value);
-  const active = ['warming', 'busy', 'loading', 'preparing'].includes(value);
+  const error = ['limit', 'offline', 'invalid', 'timeout', 'invalidResponse'].includes(value);
+  const active = ['warming', 'busy', 'loading', 'preparing', 'reconnecting', 'cooldown'].includes(value);
   $('.state').dataset.state = error ? 'error' : active ? 'busy' : value;
   $('.state').hidden = !(error || active) || !shown;
   txt('#status', error || active ? t(messages[value]) : '');
   $('#empty').hidden = !!shown;
-  txt(
-    '#empty',
-    error
-      ? t(messages[value])
-      : active
-        ? t(messages[value])
-        : t('Generate a waveform to see both polarizations.|点击生成，查看两种偏振。'),
-  );
+  $('#empty').dataset.state = active ? 'busy' : error ? 'error' : 'idle';
+  txt('#message', error || active
+    ? t(messages[value])
+    : t('Generate a waveform to see both polarizations.|点击生成，查看两种偏振。'));
+  $('#retry').hidden = !error || !draft || value === 'invalid';
+  $('#elapsed').hidden = !active;
+  if (!active) txt('#elapsed', '');
   const action = shown && draft && !matches() ? 'Update waveform|更新波形' : 'Generate waveform|生成波形';
   txt('#generate span', request ? t('Cancel|取消') : t(action));
   $('#generate').disabled = !request && !draft;
@@ -432,7 +448,7 @@ function plots() {
   const full = view === 'time' && (!d || !!d.full);
   for (const id of ['time', 'split', 'frequency'])
     $('#' + id).setAttribute('aria-pressed', String(id === view));
-  $('#plots').hidden = full;
+  $('#plots').hidden = full || !d;
   $('#amp').hidden = !full || !d;
   $('#units').hidden = full;
   timeView.set(full && !!d, d, ref);
@@ -455,18 +471,6 @@ function plots() {
   txt('#wallTime', timeText(shown.elapsed));
   txt('#band', pretty(lo * unit, 4) + '–' + pretty(hi * unit, 4) + (unit === 1e3 ? ' mHz' : ' Hz'));
 }
-const sleep = (ms, signal) =>
-  new Promise((resolve, reject) => {
-    const id = setTimeout(resolve, ms);
-    signal.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(id);
-        reject(signal.reason);
-      },
-      { once: true },
-    );
-  });
 async function run(download = false, manual = true) {
   if (request) {
     request.abort();
@@ -476,36 +480,25 @@ async function run(download = false, manual = true) {
   if (!p) return;
   const token = new AbortController();
   request = token;
+  pendingParams = download ? null : p;
   state(download ? 'preparing' : 'loading');
   const then = performance.now();
+  txt('#elapsed', '');
+  const timer = setInterval(() => {
+    if (!shown && request === token)
+      txt('#elapsed', Math.floor((performance.now() - then) / 1000) + ' s');
+  }, 1000);
   let ending = 'ready';
   try {
-    let res;
-    for (let i = 0; i < 22; i++) {
-      const timeout = setTimeout(() => token.abort('timeout'), 55000);
-      try {
-        res = await fetch(api + (download ? '/download' : '/generate'), {
-          method: 'POST',
-          credentials: 'omit',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(p),
-          signal: token.signal,
-        });
-      } finally {
-        clearTimeout(timeout);
-      }
-      if (res.ok) break;
-      const { error } = await res.json().catch(() => ({}));
-      if (!['warming', 'busy'].includes(error) || i > 19) {
-        ending = res.status === 429 ? 'limit' : res.status === 400 ? 'invalid' : 'offline';
-        return;
-      }
-      state(error);
-      await sleep(error === 'warming' ? 12500 : 3400, token.signal);
+    const { data, blob, error } = await fetchWaveform(
+      api + (download ? '/download' : '/generate'), p, download, token.signal, state,
+    );
+    if (request !== token || token.signal.aborted) return;
+    if (error) {
+      ending = error;
+      return;
     }
     if (download) {
-      const blob = await res.blob();
-      if (!blob.size || !res.headers.get('Content-Type')?.includes('octet-stream')) throw Error();
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
       link.download =
@@ -514,22 +507,21 @@ async function run(download = false, manual = true) {
       setTimeout(() => URL.revokeObjectURL(link.href), 15000);
       ending = 'saved';
     } else {
-      const data = await res.json();
-      if (!data.inspiral || !data.merger || !data.spectrum || data.source !== p.source) throw Error();
-      if (request !== token) return;
-      if (data.full) data.full = decodeFull(data.full);
+      data.full = decodeFull(data.full);
       shown = { data, p, elapsed: performance.now() - then };
       brief(p);
       plots();
+      recent.set(p.source, shown);
       if (!matches()) ending = 'changed';
       if (manual && matchMedia('(max-width:960px)').matches)
         $('#scope').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   } catch (e) {
-    ending = e.name === 'AbortError' ? 'ready' : 'offline';
+    ending = token.signal.aborted ? 'ready' : 'invalidResponse';
   } finally {
+    clearInterval(timer);
     if (request === token) {
-      request = null;
+      request = pendingParams = null;
       state(ending);
     }
   }
@@ -565,19 +557,23 @@ function choose(s) {
   if (s === source) return;
   if (request) {
     request.abort();
-    request = null;
+    request = pendingParams = null;
   }
   shown = pinned = null;
   source = s;
   history.replaceState(null, '', '#' + source.toLowerCase());
   build();
+  const previous = recent.get(source);
+  if (sameParameters(previous?.p, draft)) shown = previous;
   plots();
-  run(false, false);
+  state('ready');
+  if (!shown) run(false, false);
 }
 $('#parameters').onsubmit = (e) => {
   e.preventDefault();
   run();
 };
+$('#retry').onclick = () => run();
 $('#post').onchange = update;
 $('#cal').onclick = () => {
   memory.BNS = {

@@ -843,10 +843,42 @@ h3 {
   inset: 80px 0 95px;
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 14px;
   font-size: 14px;
   color: #aec4db;
   text-align: center;
   padding: 0 24px;
+}
+#empty .progress {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#empty[data-state='busy'] .progress::before {
+  content: '';
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: loading-spin 0.85s linear infinite;
+}
+@keyframes loading-spin {
+  to { transform: rotate(360deg); }
+}
+#elapsed {
+  white-space: nowrap;
+  font: 13px var(--mono);
+  color: var(--accent);
+}
+#retry {
+  padding: 8px 20px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
 }
 .scope:has(#empty:not([hidden])) .metrics {
   margin-top: auto;

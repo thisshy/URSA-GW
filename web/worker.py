@@ -19,7 +19,7 @@ SOCKET = Path(os.getenv("URSA_SOCKET", "socket/model.sock"))
 IDLE = int(os.getenv("URSA_IDLE_SECONDS", "1800"))
 POOL = ThreadPoolExecutor(max_workers=1)
 models = {}
-loading = set()
+loading = {}
 failures = {}
 last_request = time.monotonic()
 busy = False
@@ -89,16 +89,20 @@ def unload():
 
 
 async def prepare(key):
-    if key in loading or key in models or failures.get(key, 0) > time.monotonic():
-        return
-    loading.add(key)
     try:
         models[key] = await asyncio.get_running_loop().run_in_executor(POOL, load_model, key)
+        failures.pop(key, None)
     except Exception:
         logging.getLogger(__name__).exception("Waveform worker error")
         failures[key] = time.monotonic() + 90
     finally:
-        loading.remove(key)
+        loading.pop(key, None)
+
+
+def start_load(key):
+    if key not in loading:
+        loading[key] = asyncio.create_task(prepare(key))
+    return loading[key]
 
 
 async def generate(message):
@@ -109,10 +113,15 @@ async def generate(message):
     if key not in models:
         if failures.get(key, 0) > last_request:
             return b"offline"
-        if key not in loading:
-            asyncio.create_task(prepare(key))
-        return b"warming"
-    if busy:
+        # Give short loads a chance to finish without a second HTTP request.
+        # Longer loads continue even if this client disconnects.
+        task = start_load(key)
+        done, _ = await asyncio.wait({task}, timeout=8)
+        if not done:
+            return b"warming"
+        if key not in models:
+            return b"offline"
+    if busy or loading:
         return b"busy"
     busy = True
     try:
@@ -148,10 +157,11 @@ async def serve():
     async with gate:
         if os.getenv("URSA_PREWARM") == "1":
             for key in (("BBH", False), ("BNS", False), ("NSBH", False), ("BNS", True)):
-                await prepare(key)
+                if key not in models and failures.get(key, 0) <= time.monotonic():
+                    await start_load(key)
         while True:
             await asyncio.sleep(15)
-            if models and not busy and not loading and time.monotonic() - last_request > IDLE:
+            if IDLE > 0 and models and not busy and not loading and time.monotonic() - last_request > IDLE:
                 unload()
 
 

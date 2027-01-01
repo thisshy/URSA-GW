@@ -17,7 +17,7 @@
 
 **[Waveform Lab](https://thisshy.github.io/URSA-GW/generate/)** runs live inference for [BBH](https://thisshy.github.io/URSA-GW/generate/#bbh), [BNS](https://thisshy.github.io/URSA-GW/generate/#bns) and [NSBH](https://thisshy.github.io/URSA-GW/generate/#nsbh). Enter your parameters, generate both polarizations and download the native spectra as an NPZ file. To compare two signals, select **Compare**, change one parameter and generate again.
 
-The shared GPU service is rate limited and may take a minute to warm up. The [waveform explorer](https://thisshy.github.io/URSA-GW/) offers precomputed examples for instant playback, including offline use.
+The shared GPU service keeps the models in memory between requests and limits the request rate. The [waveform explorer](https://thisshy.github.io/URSA-GW/) offers precomputed examples for instant playback, including offline use.
 
 ## Quick start
 

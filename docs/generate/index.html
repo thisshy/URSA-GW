@@ -15,8 +15,8 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23071022' rx='8' width='32' height='32'/%3E%3Cpath d='M3 16Q7 11 9 16T14 16Q17 1 19 16T23 16Q25 8 27 16H30' stroke='%236ae6ff' stroke-width='2.3' fill='none'/%3E%3C/svg%3E"
     />
     <link rel="preload" href="assets/sora.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="lab.css?v=4" />
-    <script type="module" src="lab.js?v=5"></script>
+    <link rel="stylesheet" href="lab.css?v=5" />
+    <script type="module" src="lab.js?v=6"></script>
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -222,7 +222,13 @@
               <div class="cursor" hidden></div>
             </div>
           </div>
-          <div id="empty" role="status"></div>
+          <div id="empty">
+            <div class="progress">
+              <span id="message" role="status"></span>
+              <span id="elapsed" hidden></span>
+            </div>
+            <button id="retry" type="button" data-lang="Retry|重新生成" hidden></button>
+          </div>
           <div class="metrics">
             <div><label data-lang="A800 inference|A800 推理"></label><output id="inferTime">—</output></div>
             <div><label data-lang="Time conversion|时域转换"></label><output id="tdTime">—</output></div>
