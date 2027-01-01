@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://thisshy.github.io/URSA-GW/generate/"><img src="docs/assets/explorer.png" width="100%" alt="URSA-GW. Generate a waveform in the live Waveform Lab. Plus and cross polarizations of a 48 + 12 solar mass binary black hole with eccentricity and spin precession."></a>
+  <a href="https://thisshy.github.io/URSA-GW/generate/"><img src="docs/assets/explorer.png" width="100%" alt="URSA-GW (Unified Residual Spectral Approximant for Gravitational Waves). Generate a waveform in the live Waveform Lab. Plus and cross polarizations of a 48 + 12 solar mass binary black hole with eccentricity and spin precession."></a>
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
   <a href="CITATION.cff"><strong>Cite</strong></a>
 </p>
 
-**URSA-GW** generates the plus and cross polarizations of gravitational waves from eccentric, precessing compact binaries. It returns both frequency-domain spectra in **2.09–4.22 ms** per binary in our [NVIDIA A800 benchmark](https://arxiv.org/pdf/2611.04713#page=9).
+**URSA-GW** (Unified Residual Spectral Approximant for Gravitational Waves) generates the plus and cross polarizations of gravitational waves from eccentric, precessing compact binaries. It returns both frequency-domain spectra in **2.09–4.22 ms** per binary in our [NVIDIA A800 benchmark](https://arxiv.org/pdf/2611.04713#page=9).
 
 **[Waveform Lab](https://thisshy.github.io/URSA-GW/generate/)** runs live inference for [BBH](https://thisshy.github.io/URSA-GW/generate/#bbh), [BNS](https://thisshy.github.io/URSA-GW/generate/#bns) and [NSBH](https://thisshy.github.io/URSA-GW/generate/#nsbh). Enter your parameters, generate both polarizations and download the native spectra as an NPZ file. To compare two signals, select **Compare**, change one parameter and generate again.
 
@@ -187,7 +187,7 @@ All classes support **0 ≤ e ≤ 0.2**. The dimensionless tidal deformability i
 
 ## Modes and BBH mass scaling
 
-URSA-GW stands for *Unified Residual Spectral Approximant for Gravitational Waves*. Each binary class has its own weights. An analytic inspiral baseline supplies the leading phase and amplitude. A gated network learns the residual spectra, with radial sidebands during inspiral and a separate correction near merger.
+Each binary class has its own weights. An analytic inspiral baseline supplies the leading phase and amplitude. A gated network learns the residual spectra, with radial sidebands during inspiral and a separate correction near merger.
 
 `model.modes(binary)` returns five normalized quadrupole modes in order m = −2, −1, 0, 1, 2 on `model.signed_frequency_hz`. For a different BBH mass, reuse the 60-solar-mass modes and rescale both the strain and frequency grid.
 
